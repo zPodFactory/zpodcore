@@ -6,7 +6,7 @@ ARG PS_INSTALL_VERSION=7-5-11
 # (37 modules, ~960 MB). The post-scripts only use VimAutomation.Core today,
 # but the rest (Vds, Storage, NSX, VCF SDKs...) is kept on purpose so future
 # scripts can rely on it; the image is rebuilt rarely.
-ARG POWERCLI_VERSION=9.1.1.25718932
+ARG POWERCLI_VERSION=9.1.2.25952617
 # Not used by zpodengine itself (NSX is driven from Python); third-party
 # config_scripts rely on them inside the flow image, so they stay.
 ARG POWERNSX_VERSION=3.0.1192
