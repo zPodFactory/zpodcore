@@ -45,6 +45,11 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 #### Fixed
 
+- The flow image builds again: VCF.PowerCLI 9.1.1 → 9.1.2. Since PowerCLI 9.1.2 was
+  published (2026-11-24), installing 9.1.1 also pulled `VMware.Vcf.Sso` 13.5.2, which needs
+  `VMware.VimAutomation.Common` 13.5.2 and broke loading `VMware.VimAutomation.Core`: the build
+  failed at `Set-PowerCLIConfiguration`, `deploy-all` registered no flows, and a fresh
+  appliance came up without deployments or `zcore` enabled.
 - The deploy flow no longer writes a status (`BUILDING`, `CONFIG_SCRIPTS`, `ACTIVE`,
   `DEPLOY_FAILED`) onto a zPod that is `DELETING` or `DELETED`: the task fails, or the failure
   hook leaves the row alone.
