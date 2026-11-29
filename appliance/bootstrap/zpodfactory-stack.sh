@@ -219,8 +219,15 @@ appliance_config_zpodweb_ui() {
     local repo_dir=~/git/zpodweb
 
     if [[ ! -d "$repo_dir/.git" ]]; then
-        log "Cloning zpodweb repository..."
-        git clone -q https://github.com/zPodFactory/zpodweb "$repo_dir" &>> "$ZPODFACTORY_CONFIG_FILE" || {
+        # Same branch as zpodcore (OVF guestinfo.git_branch), main when zpodweb has no such branch
+        local repo_url=https://github.com/zPodFactory/zpodweb
+        local branch="${OVF_GIT_BRANCH:-main}"
+        if ! git ls-remote --exit-code --heads "$repo_url" "$branch" &>/dev/null; then
+            log "zpodweb has no branch $branch, using main."
+            branch=main
+        fi
+        log "Cloning zpodweb repository (branch: $branch)..."
+        git clone -q --branch "$branch" "$repo_url" "$repo_dir" &>> "$ZPODFACTORY_CONFIG_FILE" || {
             log "Failed to clone zpodweb repository."
             return 1
         }
