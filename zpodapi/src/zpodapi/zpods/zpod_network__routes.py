@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.global_dependencies import GlobalAnnotations, GlobalDepends
 from zpodapi.lib.route_logger import RouteLogger
 
@@ -64,9 +65,19 @@ def network_add(
     current_user: GlobalAnnotations.GetCurrentUser,
     network_in: ZpodNetworkCreate,
 ):
-    return zpod_network_service.add(
+    activity.action(
+        zpod_network_service,
+        zpod,
+        "network.add",
+        f"Network {network_in.name} added",
+        target=("network", network_in.name),
+        details=network_in,
+    )
+    result = zpod_network_service.add(
         zpod=zpod, item_in=network_in, current_user=current_user
     )
+    zpod_network_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -81,7 +92,15 @@ def network_remove(
     zpod_network: ZpodNetworkAnnotations.GetZpodNetwork,
     zpod_network_service: ZpodNetworkAnnotations.ZpodNetworkService,
 ):
+    activity.action(
+        zpod_network_service,
+        zpod,
+        "network.remove",
+        f"Network {zpod_network.name} removed",
+        target=("network", zpod_network.name),
+    )
     zpod_network_service.remove(zpod=zpod, network=zpod_network)
+    zpod_network_service.session.commit()
 
 
 @router.put(
@@ -97,9 +116,19 @@ def network_masquerade(
     zpod_network_service: ZpodNetworkAnnotations.ZpodNetworkService,
     masquerade_in: ZpodNetworkMasquerade,
 ):
-    return zpod_network_service.masquerade(
+    activity.action(
+        zpod_network_service,
+        zpod,
+        "network.masquerade",
+        f"Network {zpod_network.name} masquerade {'on' if masquerade_in.enabled else 'off'}",
+        target=("network", zpod_network.name),
+        details=masquerade_in,
+    )
+    result = zpod_network_service.masquerade(
         zpod=zpod, network=zpod_network, enabled=masquerade_in.enabled
     )
+    zpod_network_service.session.commit()
+    return result
 
 
 @router.put(
@@ -114,9 +143,18 @@ def network_enable(
     zpod_network: ZpodNetworkAnnotations.GetZpodNetwork,
     zpod_network_service: ZpodNetworkAnnotations.ZpodNetworkService,
 ):
-    return zpod_network_service.set_enabled(
+    activity.action(
+        zpod_network_service,
+        zpod,
+        "network.enable",
+        f"Network {zpod_network.name} enabled",
+        target=("network", zpod_network.name),
+    )
+    result = zpod_network_service.set_enabled(
         zpod=zpod, network=zpod_network, enabled=True
     )
+    zpod_network_service.session.commit()
+    return result
 
 
 @router.put(
@@ -131,9 +169,18 @@ def network_disable(
     zpod_network: ZpodNetworkAnnotations.GetZpodNetwork,
     zpod_network_service: ZpodNetworkAnnotations.ZpodNetworkService,
 ):
-    return zpod_network_service.set_enabled(
+    activity.action(
+        zpod_network_service,
+        zpod,
+        "network.disable",
+        f"Network {zpod_network.name} disabled",
+        target=("network", zpod_network.name),
+    )
+    result = zpod_network_service.set_enabled(
         zpod=zpod, network=zpod_network, enabled=False
     )
+    zpod_network_service.session.commit()
+    return result
 
 
 @router.put(

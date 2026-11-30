@@ -78,7 +78,7 @@ INSIGHTS = {
                   "already owns 1 zpod under global=3 would be allowed a 2nd. The service code only "
                   "ever consults the global value when no per-user row exists at all - it's a "
                   "fallback, not a blend.",
-        expected="The per-user setting ff_max_zpods_<username> fully replaces "
+        expected="A user's own max_zpods (users.max_zpods) fully replaces "
                  "ff_max_zpods_per_user for that user - the rejection cites the override's limit "
                  "(1), not the global's (3).",
         beats=[
@@ -496,7 +496,7 @@ def test_max_zpods_per_user_override_replaces_global(
     max_zpods_per_user_setting, limited_owner, zcore_profile, endpoint, namer,
     superadmin_client, e2e_config, api_check, poll_zpod_deleted,
 ):
-    """A per-user ff_max_zpods_<username> override fully replaces the global value for that user -
+    """A user's own max_zpods fully replaces the global value for that user -
     a *stricter* override still wins over a looser global, proving it's a replacement, not a blend."""
     from zpodsdk.errors import UnexpectedStatus
     from zpodsdk.models.zpod_create import ZpodCreate
@@ -504,16 +504,12 @@ def test_max_zpods_per_user_override_replaces_global(
     admin_runner = max_zpods_per_user_setting
     owner_runner, owner_client, owner_username = limited_owner
     deploy_timeout = e2e_config.deploy_timeout_seconds + 60
-    user_setting_name = f"ff_max_zpods_{owner_username}"
 
     admin_runner(
         "setting", "create", "--name", MAX_ZPODS_GLOBAL_SETTING, "--value", "3",
         "--description", "e2e override test - global",
     )
-    admin_runner(
-        "setting", "create", "--name", user_setting_name, "--value", "1",
-        "--description", "e2e override test - per-user",
-    )
+    _set_user_quota(superadmin_client, owner_username, 1)
 
     try:
         zpod_name = namer("maxzpods-override1")
@@ -548,7 +544,7 @@ def test_max_zpods_per_user_override_replaces_global(
         except Exception:
             pass
     finally:
-        admin_runner("setting", "delete", user_setting_name, check=False)
+        _set_user_quota(superadmin_client, owner_username, None)
 
 
 @pytest.mark.destructive
@@ -562,16 +558,12 @@ def test_max_zpods_per_user_override_zero_means_unlimited(
     admin_runner = max_zpods_per_user_setting
     owner_runner, owner_client, owner_username = limited_owner
     deploy_timeout = e2e_config.deploy_timeout_seconds + 60
-    user_setting_name = f"ff_max_zpods_{owner_username}"
 
     admin_runner(
         "setting", "create", "--name", MAX_ZPODS_GLOBAL_SETTING, "--value", "1",
         "--description", "e2e override test - restrictive global",
     )
-    admin_runner(
-        "setting", "create", "--name", user_setting_name, "--value", "0",
-        "--description", "e2e override test - 0 means unlimited",
-    )
+    _set_user_quota(superadmin_client, owner_username, 0)
 
     created = []
     try:
@@ -598,7 +590,13 @@ def test_max_zpods_per_user_override_zero_means_unlimited(
                 poll_zpod_deleted(superadmin_client, f"name={zpod_name}")
             except Exception:
                 pass
-        admin_runner("setting", "delete", user_setting_name, check=False)
+        _set_user_quota(superadmin_client, owner_username, None)
+
+
+def _set_user_quota(client, username: str, max_zpods: int | None) -> None:
+    """A user's own zPod quota (users.max_zpods; None follows ff_max_zpods_per_user)."""
+    r = client._client.get_httpx_client().patch(f"/users/username={username}", json={"max_zpods": max_zpods})
+    assert r.status_code in (200, 201), f"setting {username}'s max_zpods: {r.status_code} {r.text}"
 
 
 def _set_setting(runner, name: str, value: str) -> None:

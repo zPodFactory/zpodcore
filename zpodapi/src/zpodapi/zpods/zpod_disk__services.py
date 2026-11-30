@@ -14,8 +14,9 @@ from fastapi import HTTPException, status
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodDiskKind, ZpodDiskStatus
+from zpodcommon.lib import events
 from zpodcommon.lib.dbutils import DBUtils
-from zpodcommon.lib.zpodengine_client import ZpodEngineClient
+from zpodcommon.lib.zpodengine_client import ZpodEngineClient, zpod_flow_tags
 
 from .zpod_disk__schemas import ZpodDiskView
 from .zpod_zcore import zcore_storage
@@ -183,9 +184,27 @@ class ZpodDiskService(ServiceBase):
 
     # ── changes ──────────────────────────────────────────────────────────────
 
-    def schedule(self, flow: str, run_name: str, **params) -> str | None:
+    def schedule(self, flow: str, run_name: str, zpod: M.Zpod, **params) -> str | None:
         run = ZpodEngineClient().create_flow_run_by_name(
-            flow_name=flow, deployment_name=flow, run_name=run_name, **params
+            flow_name=flow,
+            deployment_name=flow,
+            run_name=run_name,
+            tags=zpod_flow_tags(zpod),
+            zpod_id=zpod.id,
+            **params,
+        )
+        action = {"zpod_disk_add": "disk.add", "zpod_disk_grow": "disk.grow"}.get(
+            flow, "disk.remove"
+        )
+        events.open_operation(
+            self.session,
+            zpod.id,
+            action=action,
+            flow_run_id=(run or {}).get("id"),
+            actor=self.current_user,
+            target=("disk", params.get("device") or f"{params.get('size_gb')}GiB"),
+            message=run_name.split(" by ")[0].capitalize(),
+            details={k: v for k, v in params.items() if k != "zpod_name"},
         )
         return (run or {}).get("id")
 
@@ -206,7 +225,7 @@ class ZpodDiskService(ServiceBase):
         run_id = self.schedule(
             "zpod_disk_add",
             f"add disk {zpod.name}/{size_gb}GiB by {current_user.username}",
-            zpod_id=zpod.id,
+            zpod=zpod,
             disk_id=disk.id,
             zpod_name=zpod.name,
             size_gb=size_gb,
@@ -258,7 +277,7 @@ class ZpodDiskService(ServiceBase):
             "zpod_disk_grow",
             f"grow disk {zpod.name}/{disk['name']} to {size_gb}GiB "
             f"by {current_user.username}",
-            zpod_id=zpod.id,
+            zpod=zpod,
             disk_id=row.id,
             size_gb=size_gb,
             zpod_name=zpod.name,
@@ -287,7 +306,7 @@ class ZpodDiskService(ServiceBase):
         run_id = self.schedule(
             "zpod_disk_remove",
             f"remove disk {zpod.name}/{disk['name']} by {current_user.username}",
-            zpod_id=zpod.id,
+            zpod=zpod,
             disk_id=row.id,
             zpod_name=zpod.name,
             device=disk["name"],

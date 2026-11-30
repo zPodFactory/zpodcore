@@ -23,6 +23,7 @@ class UserViewFull:
         superadmin (bool):
         username (str):
         last_connection_date (datetime.datetime | None | Unset):
+        max_zpods (int | None | Unset): Own quota; null follows ff_max_zpods_per_user, 0: no limit
     """
 
     creation_date: datetime.datetime
@@ -33,6 +34,7 @@ class UserViewFull:
     superadmin: bool
     username: str
     last_connection_date: datetime.datetime | None | Unset = UNSET
+    max_zpods: int | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         creation_date = self.creation_date.isoformat()
@@ -57,6 +59,12 @@ class UserViewFull:
         else:
             last_connection_date = self.last_connection_date
 
+        max_zpods: int | None | Unset
+        if isinstance(self.max_zpods, Unset):
+            max_zpods = UNSET
+        else:
+            max_zpods = self.max_zpods
+
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
@@ -72,6 +80,8 @@ class UserViewFull:
         )
         if last_connection_date is not UNSET:
             field_dict["last_connection_date"] = last_connection_date
+        if max_zpods is not UNSET:
+            field_dict["max_zpods"] = max_zpods
 
         return field_dict
 
@@ -113,6 +123,15 @@ class UserViewFull:
             d.pop("last_connection_date", UNSET)
         )
 
+        def _parse_max_zpods(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        max_zpods = _parse_max_zpods(d.pop("max_zpods", UNSET))
+
         user_view_full = cls(
             creation_date=creation_date,
             description=description,
@@ -122,6 +141,7 @@ class UserViewFull:
             superadmin=superadmin,
             username=username,
             last_connection_date=last_connection_date,
+            max_zpods=max_zpods,
         )
 
         return user_view_full

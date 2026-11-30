@@ -19,6 +19,7 @@ import httpx
 import pytest
 
 from e2e.insight import Beat, Insight
+from e2e.prefect_diag import assert_run_tagged
 
 DISK_GB = 2
 GROW_GB = 3
@@ -138,7 +139,7 @@ def test_disk_list_shows_zpod_disks_with_serials(zcore_zpod, runner, zcore_ssh):
             assert serial == _serial(d["disk_uuid"]), f"{d['device']}: lsblk serial {serial} != disk_uuid {d['disk_uuid']}"
 
 
-def test_disk_add_attaches_blank_disk(zcore_zpod, user_disk, zcore_ssh):
+def test_disk_add_attaches_blank_disk(zcore_zpod, user_disk, zcore_ssh, superadmin_client, prefect_diag):
     """`zpod disk add` attaches a thin disk zcore sees at the asked size, blank, matched by serial."""
     dev = _dev(user_disk["device"])
     assert user_disk["size_gb"] == DISK_GB, f"size: {user_disk}"
@@ -150,6 +151,9 @@ def test_disk_add_attaches_blank_disk(zcore_zpod, user_disk, zcore_ssh):
     assert serial.lower() == _serial(user_disk["disk_uuid"]), f"serial {serial} != disk_uuid {user_disk['disk_uuid']}"
     parts = zcore_ssh(f"lsblk -nro NAME {dev} | wc -l").stdout.strip()
     assert parts == "1", f"{dev} is not blank (has children):\n{zcore_ssh(f'lsblk {dev}').stdout}"
+
+    zpod = superadmin_client.zpods_get.sync(id=f"name={zcore_zpod}")
+    assert_run_tagged(prefect_diag, zpod, f"add disk {zcore_zpod}/")
 
 
 # --------------------------------------------------------------------------

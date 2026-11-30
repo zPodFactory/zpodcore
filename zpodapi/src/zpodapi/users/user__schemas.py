@@ -45,6 +45,12 @@ class UserUpdate(SchemaBase):
 
 class UserUpdateAdmin(UserUpdate):
     superadmin: bool | None = Field(None, D.superadmin)
+    max_zpods: int | None = Field(
+        None,
+        ge=0,
+        description="zPods this user may own at once; 0: no limit. Send null "
+        "explicitly to follow ff_max_zpods_per_user again.",
+    )
 
 
 class UserUpdateStatus(SchemaBase):
@@ -70,6 +76,9 @@ class UserViewFull(UserView):
     last_connection_date: datetime | None = Field(None, D.last_connection_date)
     superadmin: bool = Field(..., D.superadmin)
     status: str = Field(..., D.status)
+    max_zpods: int | None = Field(
+        None, description="Own quota; null follows ff_max_zpods_per_user, 0: no limit"
+    )
 
 
 class UserViewFullPlus(UserViewFull):

@@ -2,10 +2,11 @@ from prefect import flow
 
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodStatus
+from zpodcommon.lib.zpod_status import GONE, set_zpod_status
 from zpodengine.lib import database
 from zpodengine.lib.datastore_floor import zpod_datastore_floor
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.options import task_options_setup
-from zpodengine.lib.zpod_status import GONE
 from zpodengine.zpod_component_add.zpod_component_add import (
     zpod_component_add,
 )
@@ -37,7 +38,7 @@ def flow_failed(flow, flow_run, state):
         if zpod.status in GONE:
             logger.info(f"zPod is {zpod.status}: leaving its status alone")
             return
-        zpod.status = ZpodStatus.DEPLOY_FAILED
+        set_zpod_status(zpod, ZpodStatus.DEPLOY_FAILED)
         session.add(zpod)
         session.commit()
 
@@ -45,7 +46,10 @@ def flow_failed(flow, flow_run, state):
 @flow(
     name="zpod_deploy",
     flow_run_name="Deploy {zpod_name}",
-    on_failure=[flow_failed],
+    on_failure=[flow_failed, flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_deploy(

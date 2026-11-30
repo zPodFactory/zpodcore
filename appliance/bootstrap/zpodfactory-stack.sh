@@ -1,6 +1,10 @@
 #!/bin/zsh
 
 ZPODFACTORY_CONFIG_FILE="/etc/zpodfactory.config"
+# Bumped when this script changes what it installs; recorded on the appliance
+# (/var/lib/zpodfactory/stack-version) and shown by zpodweb's About page.
+ZPODFACTORY_STACK_VERSION="2026.11.13"
+HOST_STATUS_DIR="/var/lib/zpodfactory"
 
 log() {
     local message="$1"                           # The message to log
@@ -376,8 +380,105 @@ appliance_config_wireguard() {
     rm -f ~/docker-compose.wireguard.yml
 }
 
+# Host status for zpodweb (Factory and About pages): uptime, kernel, pending
+# reboot, upgradable packages, unattended-upgrades. A systemd timer writes
+# $HOST_STATUS_DIR/host-status.json at boot (+2 min), hourly, and after every
+# apt/dpkg run (APT hook); zpodapi mounts the directory read-only. Report only:
+# nothing is upgraded or rebooted. Idempotent: re-running rewrites the same files.
+# Existing appliances: sudo zsh zpodfactory-stack.sh --host-status
+appliance_config_host_status() {
+    log "Configuring host status reporting..."
+    mkdir -p "$HOST_STATUS_DIR"
+    echo "$ZPODFACTORY_STACK_VERSION" > "$HOST_STATUS_DIR/stack-version"
+
+    cat > /usr/local/sbin/zpodfactory-host-status <<'HOSTSTATUS'
+#!/bin/bash
+# Writes the host's update and reboot status as JSON, atomically. Installed by
+# zpodcore appliance/bootstrap/zpodfactory-stack.sh (appliance_config_host_status).
+set -u
+DIR="${HOST_STATUS_DIR:-/var/lib/zpodfactory}"
+OUT="$DIR/host-status.json"
+q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+arr() { local first=1; printf '['; while IFS= read -r x; do [ -z "$x" ] && continue; [ $first = 1 ] || printf ','; first=0; q "$x"; done; printf ']'; }
+
+uptime_s=$(cut -d' ' -f1 /proc/uptime | cut -d. -f1)
+kernel=$(uname -r)
+installed=$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|/boot/vmlinuz-||' | sort -V | tail -1)
+reboot=false; [ -f /var/run/reboot-required ] && reboot=true
+reboot_pkgs=$(cat /var/run/reboot-required.pkgs 2>/dev/null | sort -u)
+reboot_since=$( [ -f /var/run/reboot-required ] && date -u -d "@$(stat -c %Y /var/run/reboot-required)" +%FT%TZ || true)
+# what apt knows since its last update (unattended-upgrades refreshes the lists daily)
+upgradable=$(apt list --upgradable 2>/dev/null | sed -n 's|^\([^/]*\)/\([^ ]*\) \([^ ]*\) .*|\1 \2 \3|p')
+names=$(printf '%s\n' "$upgradable" | awk 'NF{print $1}')
+security=$(printf '%s\n' "$upgradable" | awk 'NF && $2 ~ /security/ {print $1}')
+# Debian's own (unattended-upgrades territory) vs third-party repos (docker, ...): the candidate's source
+debian=$(for p in $names; do apt-cache policy "$p" 2>/dev/null | sed -n '/Version table/{n;n;p;q}' | grep -qE 'deb\.debian\.org|security\.debian\.org' && echo "$p"; done)
+# per package: suite, candidate and installed version ("name suite candidate installed" per line)
+versions=$(apt list --upgradable 2>/dev/null | sed -n 's|^\([^/]*\)/\([^ ]*\) \([^ ]*\) .*\[upgradable from: \([^]]*\)\].*|\1 \2 \3 \4|p')
+vobj() { local first=1; printf '{'; while read -r n su to fr; do [ -z "$n" ] && continue; [ $first = 1 ] || printf ','; first=0; printf '%s:{"suite":%s,"candidate":%s,"installed":%s}' "$(q "$n")" "$(q "$su")" "$(q "$to")" "$(q "$fr")"; done; printf '}'; }
+lists=$(stat -c %Y /var/lib/apt/lists/partial 2>/dev/null || echo 0)
+unattended=false
+apt-config dump 2>/dev/null | grep -q 'APT::Periodic::Unattended-Upgrade "1"' && unattended=true
+ua_log=/var/log/unattended-upgrades/unattended-upgrades.log
+ua_last=$( [ -f $ua_log ] && date -u -d "@$(stat -c %Y $ua_log)" +%FT%TZ || true)
+installed_at=$( [ -f /etc/zpodfactory.config ] && date -u -d "@$(stat -c %W /etc/zpodfactory.config 2>/dev/null | sed 's/^0$//;s/^-.*//' || true)" +%FT%TZ 2>/dev/null || true)
+stack=$(cat "$DIR/stack-version" 2>/dev/null)
+
+mkdir -p "$DIR"
+tmp=$(mktemp "$DIR/.host-status.XXXXXX")
+{
+  printf '{'
+  printf '"generated_at":%s,' "$(q "$(date -u +%FT%TZ)")"
+  printf '"hostname":%s,' "$(q "$(hostname)")"
+  printf '"uptime_seconds":%s,' "${uptime_s:-0}"
+  printf '"kernel_running":%s,"kernel_installed":%s,' "$(q "$kernel")" "$(q "$installed")"
+  printf '"reboot_required":%s,"reboot_packages":%s,"reboot_required_since":%s,' "$reboot" "$(printf '%s\n' "$reboot_pkgs" | arr)" "$(q "$reboot_since")"
+  printf '"upgradable":%s,"security":%s,"debian":%s,' "$(printf '%s\n' "$names" | arr)" "$(printf '%s\n' "$security" | arr)" "$(printf '%s\n' "$debian" | arr)"
+  printf '"versions":%s,' "$(printf '%s\n' "$versions" | vobj)"
+  printf '"apt_lists_at":%s,' "$(q "$(date -u -d "@$lists" +%FT%TZ)")"
+  printf '"unattended_upgrades":%s,"unattended_last_run":%s,' "$unattended" "$(q "$ua_last")"
+  printf '"installed_at":%s,"stack_version":%s' "$(q "$installed_at")" "$(q "$stack")"
+  printf '}\n'
+} > "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$OUT"
+HOSTSTATUS
+    chmod 755 /usr/local/sbin/zpodfactory-host-status
+
+    cat > /etc/systemd/system/zpodfactory-host-status.service <<'UNIT'
+[Unit]
+Description=zPodFactory host status (updates, reboot) for zpodweb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zpodfactory-host-status
+UNIT
+
+    cat > /etc/systemd/system/zpodfactory-host-status.timer <<'UNIT'
+[Unit]
+Description=zPodFactory host status, at boot and hourly
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+    # after every apt/dpkg run (manual or unattended), so the page catches up at once
+    cat > /etc/apt/apt.conf.d/99zpodfactory-host-status <<'APT'
+DPkg::Post-Invoke { "systemctl start --no-block zpodfactory-host-status.service >/dev/null 2>&1 || true"; };
+APT
+
+    systemctl daemon-reload
+    systemctl enable --now zpodfactory-host-status.timer &>> "$ZPODFACTORY_CONFIG_FILE"
+    systemctl start zpodfactory-host-status.service &>> "$ZPODFACTORY_CONFIG_FILE" || log "Host status: first run failed."
+    log "Host status reporting ready ($HOST_STATUS_DIR/host-status.json)."
+}
+
 # Main execution logic
 main() {
+    appliance_config_host_status
     appliance_install_uv
     appliance_config_zpodfactory
     appliance_config_zpodweb_ui
@@ -388,5 +489,17 @@ main() {
     log "zPodFactory setup complete"
 }
 
-# Invoke the main function
-main
+# Invoke the main function; --host-status installs only the host status reporting
+# (existing appliances: the rest of this script runs at first boot only)
+case "${1:-}" in
+--host-status)
+    appliance_config_host_status
+    ;;
+"")
+    main
+    ;;
+*)
+    echo "Usage: $0 [--host-status]"
+    exit 1
+    ;;
+esac

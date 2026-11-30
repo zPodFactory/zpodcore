@@ -5,6 +5,7 @@ Revises: 73910346a24f
 Create Date: 2025-03-23 15:34:32.780272
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -19,7 +20,9 @@ def upgrade():
     # Add features column to zpods table
     op.add_column(
         "zpods",
-        sa.Column("features", sa.JSON(), nullable=False, server_default=sa.text("'{}'::jsonb"))
+        sa.Column(
+            "features", sa.JSON(), nullable=False, server_default=sa.text("'{}'::jsonb")
+        ),
     )
 
     # Drop zpod_features table
@@ -33,8 +36,10 @@ def downgrade():
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("zpod_id", sa.Integer(), nullable=False),
         sa.Column("data", sa.JSON(), nullable=True),
-        sa.ForeignKeyConstraint(["zpod_id"], ["zpods.id"], name="zpod_features_zpod_id_fkey"),
-        sa.PrimaryKeyConstraint("id", name="zpod_features_pkey")
+        sa.ForeignKeyConstraint(
+            ["zpod_id"], ["zpods.id"], name="zpod_features_zpod_id_fkey"
+        ),
+        sa.PrimaryKeyConstraint("id", name="zpod_features_pkey"),
     )
 
     # Drop features column from zpods

@@ -3,12 +3,14 @@ from ipaddress import IPv4Network
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
 from zpodapi.lib.global_dependencies import get_session
 from zpodapi.main import api
 from zpodcommon import models as M
+from zpodcommon.models.metrics_models import metrics_metadata
 
 
 @pytest.fixture(name="session")
@@ -18,7 +20,13 @@ def session_fixture():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+
+    @event.listens_for(engine, "connect")
+    def attach_metrics(conn, _):  # the metrics schema, as an attached database
+        conn.execute("ATTACH DATABASE ':memory:' AS metrics")
+
     SQLModel.metadata.create_all(engine)
+    metrics_metadata.create_all(engine)
     with Session(engine) as session:
         yield session
 

@@ -175,13 +175,20 @@ def component_disable(
             show_default=False,
         ),
     ],
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            help="Disable it even if a profile names it or a zPod holds it",
+        ),
+    ] = False,
 ):
     """
-    Disable Specific Component
+    Disable Specific Component (deletes its downloaded file)
     """
 
     z: ZpodClient = ZpodClient()
-    component = z.components_disable.sync(id=f"uid={component_uid}")
+    component = z.components_disable.sync(id=f"uid={component_uid}", force=force)
     generate_table(
         components=[component],
         component_uid=component_uid,

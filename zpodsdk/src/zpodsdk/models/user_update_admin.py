@@ -16,12 +16,15 @@ class UserUpdateAdmin:
     Attributes:
         description (None | str | Unset):
         email (None | str | Unset):
+        max_zpods (int | None | Unset): zPods this user may own at once; 0: no limit. Send null explicitly to follow
+            ff_max_zpods_per_user again.
         ssh_key (None | str | Unset):
         superadmin (bool | None | Unset):
     """
 
     description: None | str | Unset = UNSET
     email: None | str | Unset = UNSET
+    max_zpods: int | None | Unset = UNSET
     ssh_key: None | str | Unset = UNSET
     superadmin: bool | None | Unset = UNSET
 
@@ -37,6 +40,12 @@ class UserUpdateAdmin:
             email = UNSET
         else:
             email = self.email
+
+        max_zpods: int | None | Unset
+        if isinstance(self.max_zpods, Unset):
+            max_zpods = UNSET
+        else:
+            max_zpods = self.max_zpods
 
         ssh_key: None | str | Unset
         if isinstance(self.ssh_key, Unset):
@@ -57,6 +66,8 @@ class UserUpdateAdmin:
             field_dict["description"] = description
         if email is not UNSET:
             field_dict["email"] = email
+        if max_zpods is not UNSET:
+            field_dict["max_zpods"] = max_zpods
         if ssh_key is not UNSET:
             field_dict["ssh_key"] = ssh_key
         if superadmin is not UNSET:
@@ -86,6 +97,15 @@ class UserUpdateAdmin:
 
         email = _parse_email(d.pop("email", UNSET))
 
+        def _parse_max_zpods(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        max_zpods = _parse_max_zpods(d.pop("max_zpods", UNSET))
+
         def _parse_ssh_key(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -107,6 +127,7 @@ class UserUpdateAdmin:
         user_update_admin = cls(
             description=description,
             email=email,
+            max_zpods=max_zpods,
             ssh_key=ssh_key,
             superadmin=superadmin,
         )

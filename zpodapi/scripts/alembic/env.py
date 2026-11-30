@@ -8,6 +8,7 @@ from sqlmodel import SQLModel
 
 from zpodapi import settings
 from zpodcommon import models  # noqa f401
+from zpodcommon.models.metrics_models import metrics_metadata
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -22,7 +23,17 @@ fileConfig(config.config_file_name)
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = SQLModel.metadata
+target_metadata = [SQLModel.metadata, metrics_metadata]
+
+# public plus the metrics schema; anything else in the database isn't ours.
+SCHEMAS = (None, "public", "metrics")
+
+
+def include_name(name, type_, parent_names):
+    if type_ == "schema":
+        return name in SCHEMAS
+    return True
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -74,6 +85,8 @@ def run_migrations_offline():
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_schemas=True,
+        include_name=include_name,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         process_revision_directives=writer,
@@ -102,6 +115,8 @@ def run_migrations_online():
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
+            include_schemas=True,
+            include_name=include_name,
             process_revision_directives=writer,
         )
 

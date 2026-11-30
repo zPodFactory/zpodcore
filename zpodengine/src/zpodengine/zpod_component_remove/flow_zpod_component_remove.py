@@ -5,6 +5,7 @@ from zpodcommon.lib.vmware import vCenter
 from zpodcommon.lib.zboxapi import HTTPStatusError, RequestError, ZboxApiClient
 from zpodengine import settings
 from zpodengine.lib import database
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.utils import ctx_param
 
 
@@ -22,6 +23,10 @@ def set_flow_name():
 
 @flow(
     name="zpod_component_remove",
+    on_failure=[flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     flow_run_name=set_flow_name,
     log_prints=True,
 )

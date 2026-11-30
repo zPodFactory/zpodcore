@@ -24,6 +24,7 @@ class UserViewFullList:
         username (str):
         api_token (None | str | Unset):
         last_connection_date (datetime.datetime | None | Unset):
+        max_zpods (int | None | Unset): Own quota; null follows ff_max_zpods_per_user, 0: no limit
     """
 
     creation_date: datetime.datetime
@@ -35,6 +36,7 @@ class UserViewFullList:
     username: str
     api_token: None | str | Unset = UNSET
     last_connection_date: datetime.datetime | None | Unset = UNSET
+    max_zpods: int | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         creation_date = self.creation_date.isoformat()
@@ -65,6 +67,12 @@ class UserViewFullList:
         else:
             last_connection_date = self.last_connection_date
 
+        max_zpods: int | None | Unset
+        if isinstance(self.max_zpods, Unset):
+            max_zpods = UNSET
+        else:
+            max_zpods = self.max_zpods
+
         field_dict: dict[str, Any] = {}
 
         field_dict.update(
@@ -82,6 +90,8 @@ class UserViewFullList:
             field_dict["api_token"] = api_token
         if last_connection_date is not UNSET:
             field_dict["last_connection_date"] = last_connection_date
+        if max_zpods is not UNSET:
+            field_dict["max_zpods"] = max_zpods
 
         return field_dict
 
@@ -132,6 +142,15 @@ class UserViewFullList:
             d.pop("last_connection_date", UNSET)
         )
 
+        def _parse_max_zpods(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        max_zpods = _parse_max_zpods(d.pop("max_zpods", UNSET))
+
         user_view_full_list = cls(
             creation_date=creation_date,
             description=description,
@@ -142,6 +161,7 @@ class UserViewFullList:
             username=username,
             api_token=api_token,
             last_connection_date=last_connection_date,
+            max_zpods=max_zpods,
         )
 
         return user_view_full_list

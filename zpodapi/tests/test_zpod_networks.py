@@ -397,6 +397,12 @@ def test_add_global_as_superadmin_schedules_the_flow(superadmin_client, lab):
     assert call["flow_name"] == "zpod_network_routing"
     assert call["target"] == "GLOBAL" and call["requested_by"] == "superuser"
     assert call["verb"] == "advertise" and call["network_name"] == "wld01"
+    # Prefect groups and filters runs by tag, not by parameter
+    assert call["tags"] == [
+        f"zpod:{lab.id}",
+        "profile:sddc",
+        f"endpoint:{lab.endpoint_id}",
+    ]
 
 
 def test_add_masquerade_on_old_zboxapi_refused_up_front(normaluser_client, lab):

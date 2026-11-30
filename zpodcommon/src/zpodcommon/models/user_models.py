@@ -60,6 +60,12 @@ class User(CommonDatesMixin, ModelBase, table=True):
         default=...,
         nullable=False,
     )
+    # zPods this user may own at once: None follows ff_max_zpods_per_user, 0 is no
+    # limit (superadmins have none either)
+    max_zpods: int | None = Field(
+        default=None,
+        nullable=True,
+    )
 
     zpod_permissions: list["ZpodPermission"] = Relationship(
         back_populates="users",

@@ -173,3 +173,40 @@ def test_portgroup_vlans(vc):
         "network/STD": "trunk",  # standard, VLAN 4095
         "network/segment-1": None,  # NSX opaque network
     }
+
+
+def test_get_obj_list_reads_through_the_view(monkeypatch):
+    """A VM deleted between listing and reading must not fail the read: the
+    property collector is asked to walk the view, never handed a list of VMs."""
+    from pyVmomi import vim as real_vim
+    from pyVmomi import vmodl
+
+    monkeypatch.setattr(vmware, "vim", real_vim)
+    cv = real_vim.view.ContainerView("session[1]cv")
+    destroyed = []
+    cv.Destroy = lambda: destroyed.append(True)
+    alive = real_vim.VirtualMachine("vm-1")
+
+    def retrieve(specs, options):
+        (spec,) = specs
+        for o in spec.objectSet:
+            if o.obj is not cv:  # what the old code did: one ObjectSpec per VM
+                raise vmodl.fault.ManagedObjectNotFound(msg="gone", obj=o.obj)
+        assert spec.objectSet[0].selectSet[0].path == "view"
+        prop = vmodl.DynamicProperty(name="name", val="alive")
+        return SimpleNamespace(
+            objects=[SimpleNamespace(obj=alive, propSet=[prop])], token=None
+        )
+
+    vc = vmware.vCenter.__new__(vmware.vCenter)
+    vc.si = SimpleNamespace(
+        content=SimpleNamespace(
+            rootFolder=None,
+            viewManager=SimpleNamespace(CreateContainerView=lambda *a: cv),
+            propertyCollector=SimpleNamespace(RetrievePropertiesEx=retrieve),
+        )
+    )
+    assert vc.get_obj_list(real_vim.VirtualMachine, props=["name"]) == [
+        {"obj": alive, "name": "alive"}
+    ]
+    assert destroyed == [True]

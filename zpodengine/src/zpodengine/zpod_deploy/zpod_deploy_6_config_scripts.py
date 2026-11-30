@@ -2,8 +2,8 @@ from prefect import task
 
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodStatus
+from zpodcommon.lib.zpod_status import set_zpod_status
 from zpodengine.lib import database
-from zpodengine.lib.zpod_status import set_zpod_status
 
 
 @task

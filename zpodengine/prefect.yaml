@@ -4,6 +4,9 @@ prefect-version: 3.8.8
 
 definitions:
   work_pools:
+    zpodengine_metrics_pool: &zpodengine_metrics_pool
+      name: zpodengine-metrics
+      work_queue_name: default
     zpodengine_work_pool: &zpodengine_work_pool
       name: zpodengine-pool
       work_queue_name: default
@@ -114,3 +117,30 @@ deployments:
   entrypoint: src/zpodengine/zpod_disk/flow_zpod_disk_remove.py:flow_zpod_disk_remove
   schedule: {}
   work_pool: *zpodengine_work_pool
+
+- name: zpod_events_backfill
+  entrypoint: src/zpodengine/zpod_events_backfill/flow_zpod_events_backfill.py:flow_zpod_events_backfill
+  schedule: {}
+  work_pool: *zpodengine_work_pool
+
+- name: metrics_rollup
+  entrypoint: src/zpodengine/metrics_rollup/flow_metrics_rollup.py:flow_metrics_rollup
+  schedules:
+    # :07, not :00: the rollup reads the previous hour's 5-minute samples, so it waits
+    # for the :55 usage_collect to land (up to its 4-minute timeout) and stays clear of
+    # the collects that start at :00 and :05
+    - cron: "7 * * * *"
+      timezone: UTC
+  work_pool: *zpodengine_metrics_pool
+
+- name: components_sizing_backfill
+  entrypoint: src/zpodengine/components_sizing_backfill/flow_components_sizing_backfill.py:flow_components_sizing_backfill
+  schedule: {}
+  work_pool: *zpodengine_work_pool
+
+- name: usage_collect
+  entrypoint: src/zpodengine/usage_collect/flow_usage_collect.py:flow_usage_collect
+  schedules:
+    - cron: "*/5 * * * *"
+      timezone: UTC
+  work_pool: *zpodengine_metrics_pool

@@ -49,6 +49,7 @@ def world(tmp_path, monkeypatch):
         "zpodfactory_host": "10.42.111.1",
         "zpodfactory_ssh_key": "ssh-ed25519 K",
     }
+    w.settings = settings
     monkeypatch.setattr(
         ovfdeployer.DBUtils,
         "get_setting_value",
@@ -402,3 +403,28 @@ def test_vlan_id_nested_on_a_trunk_portgroup(world, portgroup_checks):
         {"Key": "guestinfo.vlan", "Value": "64"}
     ]
     assert "-pool=Cluster/Resources" in world.cmd
+
+
+@pytest.mark.parametrize(
+    ("value", "hostname"),
+    [
+        ("true", "node1.lab.zpod.example"),
+        ("True", "node1.lab.zpod.example"),
+        ("false", "node1"),  # was read as on: any non-empty string is truthy
+        (None, "node1"),
+    ],
+)
+def test_esxi_hostname_is_fqdn(world, value, hostname):
+    world.settings["ff_esxi_hostname_is_fqdn"] = value
+    zc = zpod_component()
+    zc.component.component_json["component_name"] = "esxi"
+    zc.component.component_json["component_deploy_govc_spec"] = {
+        **GOVC_SPEC,
+        "PropertyMapping": [
+            {"Key": "guestinfo.hostname", "Value": "{{zpod_hostname}}"}
+        ],
+    }
+    ovfdeployer.ovf_deployer(zc)
+    assert world.options["PropertyMapping"] == [
+        {"Key": "guestinfo.hostname", "Value": hostname}
+    ]

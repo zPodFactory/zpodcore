@@ -126,7 +126,7 @@ def test_zpod_component_add_sends_options_to_prep_and_deploy(monkeypatch):
 
 @pytest.fixture
 def deploy_world(monkeypatch):
-    calls = {"ovf_deployer": [], "floor": []}
+    calls = {"ovf_deployer": [], "floor": [], "configure": [], "add_vdisk": []}
 
     def component(name, isnested=False):
         return SimpleNamespace(
@@ -154,7 +154,13 @@ def deploy_world(monkeypatch):
             return SimpleNamespace(name=name)
 
         def set_vm_configuration(self, **kw):
-            pass
+            calls["configure"].append({k: v for k, v in kw.items() if k != "vm"})
+
+        def set_disk_enable_uuid(self, vm):
+            return True
+
+        def add_vdisk(self, vm, size_gb, unit):
+            calls["add_vdisk"].append((size_gb, unit))
 
         def poweron_vm(self, vm):
             pass
@@ -176,8 +182,8 @@ def deploy_world(monkeypatch):
 
     def run(name, isnested=False, **kwargs):
         current["component"] = component(name, isnested)
-        calls["ovf_deployer"].clear()
-        calls["floor"].clear()
+        for v in calls.values():
+            v.clear()
         mod.zpod_component_add_deploy.fn(zpod_component_id=1, **kwargs)
         return calls
 
@@ -197,6 +203,19 @@ def test_generic_branch_on_the_endpoint_checks_the_floor(deploy_world):
         {"nested": False, "network": None, "vlan_id": None}
     ]
     assert len(calls["floor"]) == 1
+
+
+def test_zcore_branch_sizes_the_vm_and_the_filer_disk(deploy_world, monkeypatch):
+    from zpodengine.zpod_component_add import zpod_component_add_3_deploy as mod
+
+    monkeypatch.setattr(mod, "ensure_deploy_rows", lambda *a: None)
+    monkeypatch.setattr(mod, "record_sizing", lambda *a: None)
+    calls = deploy_world("zcore")
+    assert calls["configure"] == [{"vcpu": None, "vmem_gb": None}]
+    assert calls["add_vdisk"] == [(1024, 1)]
+    calls = deploy_world("zcore", vcpu=4, vmem=8, vdisks=[2048, 99])
+    assert calls["configure"] == [{"vcpu": 4, "vmem_gb": 8}]
+    assert calls["add_vdisk"] == [(2048, 1)]
 
 
 def test_esxi_branch_gets_vlan_id(deploy_world):
@@ -297,3 +316,48 @@ def test_prep_reads_the_portgroup_vlan(prep_world, monkeypatch):
     )
     ip, _ = prep_world(host_id=74, nested=True, network={"portgroup": "PG64"})
     assert (ip, looked_up) == ("10.96.1.74", ["PG64"])
+
+
+def test_download_bytes_recorded(monkeypatch):
+    from contextlib import contextmanager
+    from datetime import datetime
+
+    from sqlmodel import Session, SQLModel, create_engine
+
+    from zpodcommon import models as M
+    from zpodengine.component_download import flow_component_download as dl
+
+    engine = create_engine("sqlite://")
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as s:
+        s.add(
+            M.Component(
+                component_uid="esxi-9",
+                component_name="esxi",
+                component_version="9",
+                component_description="",
+                filename="f",
+                jsonfile="j",
+                status="INACTIVE",
+                download_status="12",
+                file_checksum="x",
+            )
+        )
+        s.commit()
+
+    @contextmanager
+    def ctx():
+        with Session(engine) as s:
+            yield s
+
+    monkeypatch.setattr(dl.database, "get_session_ctx", ctx)
+    started = datetime(2026, 11, 13, 12, 0)
+    dl.update_download_bytes("esxi-9", 1024, 4096, started)
+    with Session(engine) as s:
+        c = s.exec(dl.select(M.Component)).one()
+        assert (c.download_bytes, c.download_expected_bytes, c.download_started_at) == (
+            1024,
+            4096,
+            started,
+        )
+        assert c.download_updated_at is not None

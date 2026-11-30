@@ -3,11 +3,12 @@ from pathlib import Path
 from typing import BinaryIO
 
 from fastapi import HTTPException, status
-from sqlmodel import SQLModel
+from sqlmodel import SQLModel, select
 
 from zpodapi.lib.service_base import ServiceBase
+from zpodapi.profiles.profile__utils import walk_profile
 from zpodcommon import models as M
-from zpodcommon.enums import ComponentDownloadStatus, ComponentStatus
+from zpodcommon.enums import ComponentDownloadStatus, ComponentStatus, ZpodStatus
 from zpodcommon.lib.zpodengine_client import ZpodEngineClient
 
 PRODUCTS_PATH = "/products"
@@ -33,13 +34,56 @@ class ComponentService(ServiceBase):
         )
         return component
 
-    def disable(self, *, component: M.Component):
+    def disable(self, *, component: M.Component, force: bool = False):
+        if component.status != ComponentStatus.INACTIVE and not force:
+            self._refuse_if_needed(component)
         self._remove_component_file(component)
         component.status = ComponentStatus.INACTIVE
         # The downloaded file is gone — reset so the state stays honest and a
         # later enable() re-downloads it.
         component.download_status = ComponentDownloadStatus.NOT_STARTED
         return self.crud.save(component)
+
+    def _refuse_if_needed(self, component: M.Component) -> None:
+        """409 when a profile names the component or a zPod not DELETED holds it:
+        disabling deletes the file their next deploy or component add needs."""
+        profiles = sorted(
+            name
+            for name, items in self.session.exec(
+                select(M.Profile.name, M.Profile.profile)
+            ).all()
+            if any(
+                isinstance(i, dict)
+                and i.get("component_uid") == component.component_uid
+                for i in walk_profile(items or [])
+            )
+        )
+        zpods = sorted(
+            set(
+                self.session.exec(
+                    select(M.Zpod.name)
+                    .join(M.ZpodComponent, M.ZpodComponent.zpod_id == M.Zpod.id)
+                    .where(
+                        M.ZpodComponent.component_id == component.id,
+                        M.Zpod.status != ZpodStatus.DELETED,
+                    )
+                ).all()
+            )
+        )
+        if not (profiles or zpods):
+            return
+        held = []
+        if profiles:
+            held.append(f"profiles {', '.join(profiles)}")
+        if zpods:
+            held.append(f"zPods {', '.join(zpods)}")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{component.component_uid} is used by {' and '.join(held)}: disabling "
+                "deletes its file. Pass force=true to disable it anyway."
+            ),
+        )
 
     @staticmethod
     def _remove_component_file(component: M.Component) -> None:

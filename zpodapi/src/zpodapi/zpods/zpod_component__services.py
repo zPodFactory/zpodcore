@@ -8,6 +8,7 @@ from zpodapi.profiles.profile__utils import check_fqdn_length, compute_zpod_doma
 from zpodapi.zpods.zpod_component__schemas import ZpodComponentCreate
 from zpodcommon import models as M
 from zpodcommon.enums import ComponentStatus, ZpodComponentStatus
+from zpodcommon.lib import events
 from zpodcommon.lib.component_network import (
     ComponentNetworkError,
     resolve_new_component_network,
@@ -17,7 +18,7 @@ from zpodcommon.lib.network_utils import (
     get_all_active_addresses,
     get_zpod_reserved_addresses,
 )
-from zpodcommon.lib.zpodengine_client import ZpodEngineClient
+from zpodcommon.lib.zpodengine_client import ZpodEngineClient, zpod_flow_tags
 
 
 class ZpodComponentService(ServiceBase):
@@ -136,10 +137,11 @@ class ZpodComponentService(ServiceBase):
             )
 
         zpod_engine = ZpodEngineClient()
-        zpod_engine.create_flow_run_by_name(
+        run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_component_add",
             deployment_name="zpod_component_add",
             run_name=(f"{zpod.name} adding {component_in.component_uid}"),
+            tags=zpod_flow_tags(zpod),
             zpod_id=zpod.id,
             zpod_name=zpod.name,
             component_uid=component_in.component_uid,
@@ -153,6 +155,18 @@ class ZpodComponentService(ServiceBase):
             network=network,
             vlan_id=component_in.vlan_id,
         )
+        events.open_operation(
+            self.session,
+            zpod.id,
+            action="component.add",
+            flow_run_id=(run or {}).get("id"),
+            actor=self.current_user,
+            target=("component", component_in.hostname or component_in.component_uid),
+            message=f"Add {component_in.component_uid}"
+            + (f" as {component_in.hostname}" if component_in.hostname else ""),
+            details=component_in.model_dump(exclude_none=True),
+        )
+        self.session.commit()
 
     def remove(
         self,
@@ -160,9 +174,20 @@ class ZpodComponentService(ServiceBase):
         zpod_component,
     ):
         zpod_engine = ZpodEngineClient()
-        zpod_engine.create_flow_run_by_name(
+        run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_component_remove",
             deployment_name="zpod_component_remove",
+            tags=zpod_flow_tags(zpod_component.zpod),
             zpod_component_id=zpod_component.id,
             zpod_id=zpod_component.zpod_id,
         )
+        events.open_operation(
+            self.session,
+            zpod_component.zpod_id,
+            action="component.remove",
+            flow_run_id=(run or {}).get("id"),
+            actor=self.current_user,
+            target=("component", zpod_component.hostname),
+            message=f"Remove component {zpod_component.hostname}",
+        )
+        self.session.commit()

@@ -43,6 +43,7 @@ def test_zpod_flow_runs_are_the_active_top_level_runs_with_that_zpod_id():
         "state": "RUNNING",
         "message": None,
         "parameters": {"zpod_id": 7},
+        "tags": [],
         "start_time": None,
         "end_time": None,
     }
@@ -72,3 +73,43 @@ def test_cancel_asks_for_cancelling_and_force_writes_cancelled():
             {"state": {"type": "CANCELLED", "message": "bye"}, "force": True},
         ),
     ]
+
+
+def test_create_flow_run_sends_the_tags():
+    from types import SimpleNamespace
+
+    from zpodcommon.lib.zpodengine_client import zpod_flow_tags
+
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(201, json={"id": "r1"})
+
+    zpod = SimpleNamespace(id=41, profile="base9", endpoint_id=2)
+    client_with(handler).create_flow_run(
+        "dep-1", run_name="Deploy lab", tags=zpod_flow_tags(zpod), zpod_id=41
+    )
+    assert sent[0]["tags"] == ["zpod:41", "profile:base9", "endpoint:2"]
+    assert sent[0]["parameters"] == {"zpod_id": 41}  # tags aren't a flow parameter
+
+
+def test_add_flow_run_tag_appends_to_the_runs_tags():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, request.content))
+        if request.url.path.endswith("/missing"):
+            return httpx.Response(404)
+        if request.method == "GET":
+            return httpx.Response(
+                200, json={"id": "r", "tags": ["zpod:1", "profile:p"]}
+            )
+        return httpx.Response(204)
+
+    c = client_with(handler)
+    assert c.add_flow_run_tag("r", "dismissed") is True
+    assert json.loads(calls[-1][2]) == {
+        "tags": ["zpod:1", "profile:p", "dismissed"]
+    }  # PATCH replaces: keep the others
+    assert c.add_flow_run_tag("missing", "dismissed") is False

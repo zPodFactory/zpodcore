@@ -23,8 +23,9 @@ from zpodcommon.enums import (
     ZpodNetworkStatus,
     ZpodStatus,
 )
+from zpodcommon.lib import events
 from zpodcommon.lib.zboxapi import RequestError, ZboxApiClient
-from zpodcommon.lib.zpodengine_client import ZpodEngineClient
+from zpodcommon.lib.zpodengine_client import ZpodEngineClient, zpod_flow_tags
 
 from .zpod_network__schemas import ZpodNetworkCreate, ZpodNetworkView
 
@@ -466,6 +467,7 @@ class ZpodNetworkService(ServiceBase):
             flow_name="zpod_network_routing",
             deployment_name="zpod_network_routing",
             run_name=f"{verb} {zpod.name}/{network.name} by {requested_by}",
+            tags=zpod_flow_tags(zpod),
             zpod_id=zpod.id,
             network_id=network.id,
             zpod_name=zpod.name,
@@ -475,6 +477,17 @@ class ZpodNetworkService(ServiceBase):
             requested_by=requested_by,
             dry_run=dry_run,
             verb=verb,
+        )
+        events.open_operation(
+            self.session,
+            zpod.id,
+            action="network.routing",
+            flow_run_id=(run or {}).get("id"),
+            actor=self.current_user,
+            target=("network", network.name),
+            message=f"Network {network.name} routing {previous} → {target.value}"
+            + (" (dry run)" if dry_run else ""),
+            details={"from": previous, "to": target.value, "dry_run": dry_run},
         )
         return (run or {}).get("id")
 

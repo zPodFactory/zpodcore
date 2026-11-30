@@ -20,6 +20,16 @@ from zpodsdk.types import UNSET
 app = typer.Typer(help="Manage Users")
 
 
+def max_zpods_markdown(user) -> str:
+    """The user's zPod quota: superadmins have none, null follows ff_max_zpods_per_user."""
+    if user.superadmin:
+        return "[dim]exempt[/dim]"
+    max_zpods = getattr(user, "max_zpods", None)
+    if max_zpods is None or max_zpods is UNSET:
+        return "[dim]default[/dim]"
+    return "no limit" if max_zpods == 0 else str(max_zpods)
+
+
 def generate_table(users, all_=False):
     title = "User List"
     table = Table(
@@ -30,6 +40,7 @@ def generate_table(users, all_=False):
         "Last Connection",
         "Superadmin",
         "API Token",
+        "Max zPods",
         title=title,
         title_style="bold",
         show_header=True,
@@ -57,6 +68,7 @@ def generate_table(users, all_=False):
             f"[magenta]{lcd}[/magenta]",  # noqa: E501
             get_boolean_markdown(user.superadmin),
             api_token,
+            max_zpods_markdown(user),
         ]
         if all_:
             row.append(user.status)
@@ -200,11 +212,32 @@ def user_update(
             show_default=False,
         ),
     ] = None,
+    max_zpods: Annotated[
+        int | None,
+        typer.Option(
+            "--max-zpods",
+            "-m",
+            help="zPods this user may own at once; 0: no limit (superadmins are exempt)",
+            min=0,
+            show_default=False,
+        ),
+    ] = None,
+    max_zpods_default: Annotated[
+        bool,
+        typer.Option(
+            "--max-zpods-default",
+            help="Clear the user's quota: follow the ff_max_zpods_per_user setting again",
+        ),
+    ] = False,
 ):
     """
     Update User (only the provided fields are changed)
     """
-    if all(value is None for value in (email, description, ssh_key, superadmin)):
+    if max_zpods is not None and max_zpods_default:
+        exit_with_error("Use either --max-zpods or --max-zpods-default, not both")
+    if not max_zpods_default and all(
+        value is None for value in (email, description, ssh_key, superadmin, max_zpods)
+    ):
         exit_with_error("No changes specified")
 
     # Fields left at None are sent as UNSET so the API keeps their current
@@ -217,6 +250,10 @@ def user_update(
             description=UNSET if description is None else description,
             ssh_key=UNSET if ssh_key is None else ssh_key,
             superadmin=UNSET if superadmin is None else superadmin,
+            # None is sent as an explicit null: back to ff_max_zpods_per_user
+            max_zpods=None
+            if max_zpods_default
+            else (UNSET if max_zpods is None else max_zpods),
         ),
     )
     print(f"User [magenta]{username}[/magenta] has been updated.")

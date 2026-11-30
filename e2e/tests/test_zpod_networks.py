@@ -20,6 +20,7 @@ import pytest
 
 from e2e import status
 from e2e.insight import Beat, Insight
+from e2e.prefect_diag import assert_run_tagged
 from e2e.zssh import ZpodSsh
 
 NET_NAME = "e2e-net"
@@ -263,13 +264,15 @@ def test_global_routing_is_superadmin_only(zcore_zpod, user_network, _role_ident
     assert resp.status_code == 403, f"expected 403, got {resp.status_code}: {resp.text}"
 
 
-def test_global_routing_dry_run_changes_nothing(zcli_as, zcore_zpod, user_network):
+def test_global_routing_dry_run_changes_nothing(zcli_as, zcore_zpod, user_network, superadmin_client, prefect_diag):
     """`routing global --dry-run` runs the fabric checks and leaves the network LOCAL."""
     runner = zcli_as("superadmin")
     result = runner("zpod", "network", "routing", zcore_zpod, user_network, "global", "--dry-run",
                     check=False, timeout=600)
     assert result.returncode == 0, f"dry-run failed:\n{result.stdout}\n{result.stderr}"
     assert _network(runner, zcore_zpod, user_network)["routing"] == "LOCAL", "dry-run changed routing"
+    zpod = superadmin_client.zpods_get.sync(id=f"name={zcore_zpod}")
+    assert_run_tagged(prefect_diag, zpod, f"advertise (dry run) {zcore_zpod}/{user_network}")
 
 
 def _global_gateway(e2e_config, mgmt_cidr: str) -> str:

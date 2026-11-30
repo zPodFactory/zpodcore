@@ -29,10 +29,188 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ## [Unreleased]
 
+The 1.0 candidate: zPodFactory now measures itself. The API reports on zPods, profiles,
+users, the component library, the engine and the vSphere endpoints, over 24 hours to 12
+months. Every zPod keeps an activity log, the engine collects vCenter usage every 5 minutes
+on its own worker pool, and an unreachable vCenter fails in about 30 seconds and says so.
+Updating a running stack is one command, `just zpod-update`: it checks for running deploys,
+dumps the database, migrates and prints the way back. One database migration
+(`7c3f9a2e5b1d` → `5b7e3c9a1d24`). Still some work to do before 1.0, but we are getting close.
+
+### Breaking
+
+- **A user's own zPod quota moved to `users.max_zpods`.** The upgrade moves every
+  `ff_max_zpods_<username>` setting there and deletes it; creating a new one is now refused
+  (422). Set a user's quota with `PATCH /users/{id}` or `zcli user update <user> --max-zpods N`.
+
 ### zPod API
+
+#### Added
+
+- Setting `zpodfactory_zpod_old_days` (created by prestart as 0; an existing value is kept):
+  `/stats/attention` raises an "Old zPod" notice only for a zPod live longer than that many
+  days. The notice is now off by default (it was a fixed 30 days); 0, a missing or an invalid
+  value never raise it.
+- `/stats/about` returns `prefect_ui_url`, Prefect's UI built from `ZPODENGINE_HOSTPORT`
+  (`host:port` as is; a bare port, an empty host or `0.0.0.0` take the host the request came in
+  on), no trailing slash, null when unset, so zpodweb links to Prefect after an upgrade without
+  a setting of its own.
+- Per VM on `/zpods/{id}/usage`: `cpu_demand_mhz` and `cpu_max_mhz` (its CPU ceiling,
+  vCenter's `runtime.maxCpuUsage`; null powered off). Migration `5b7e3c9a1d24`.
+- `POST /stats/engine/failures/dismiss` (superadmin): dismisses every failed or crashed run
+  in the range, not only the 10 listed; `/stats/engine` gives `open_failures`, how many are
+  left.
+- `/stats/engine`'s `top_failures` gives a flow with 5 open failures or more in the range as one
+  entry, its newest run, with `count` (open runs) and `first_at` (the oldest one's start), so an
+  unreachable vCenter failing `usage_collect` every 5 minutes takes one of the 10 places. Any
+  flow, `zpod_deploy` included; under 5, one entry per run (`count` 1).
+  `POST /stats/engine/failures/{run_id}/dismiss?same_flow=true` dismisses the whole entry: every
+  open run of that run's flow in the range (same query as `/stats/engine`).
+- `/stats/engine/components` also times each component's `config_scripts` step
+  (`config_scripts_p10/p50/p90_seconds`) and sorts on the sum of the three steps' p50.
+- `component_url` (the product page) and `component_isnested` (deployed nested by default),
+  from the library JSON, on every component view: `GET /components`, `/components/{id}` and
+  the enable / disable answers.
+- For the zpodweb UI review: per-zPod and per-VM memory reclaim (`mem_balloon_mb`,
+  `mem_swapped_mb`, `mem_compressed_mb` on `/zpods/{id}/usage` VMs and history samples,
+  `mem_guest_mb` and `mem_reclaimed_mb` totals; migration `5b7e3c9a1d24`); per-host CPU demand
+  in the hosts views (`cpu_demand_mhz`, `cpu_demand_pct`; migration `5b7e3c9a1d24`);
+  `GET /zpods/footprint` (vCPU, memory and memory consumed of each visible zPod now).
+- More `/stats` for the web pages: `/stats/profiles` (zPods, deploys and success over 30 days,
+  median deploy, measured footprint per profile), `/stats/libraries` (per library: components,
+  space, deploys, failed downloads, git commit and commits behind its remote, and the remote's
+  newest commit when behind (`remote_sha`, `remote_message`, `remote_at`), fetched at most
+  every 30 minutes, and a short history in `commits`: up to 5 not pulled, HEAD and the 3
+  before it, each with `pulled`), `/stats/endpoints/summary` (superadmin: latest load, hosts in service,
+  worst host CPU latency over an hour, connection check), `/stats/users/activity`, `/stats/access`
+  (users, groups and every grant), `/stats/attention` (failed deploys, old zPods, failed
+  downloads, profiles not ready, endpoints down, a pending reboot), all superadmin only, and
+  `/stats/about` (versions running, latest GitHub releases cached 6 hours, the running
+  version's changelog). `/stats/host` adds `uptime_seconds` and the appliance's `host_status`.
+- Dismissing a failure, superadmin only: `POST /stats/engine/failures/{run_id}/dismiss` tags
+  the Prefect run `dismissed` (its other tags kept); a failed download is dismissed by
+  disabling the component (`PUT /components/uid=<uid>/disable?force=true`). Engine failures carry
+  `dismissed`, the run id, zPod and profile. Library usage adds `deploys_30d`, `day2_adds_30d`
+  and `reclaim_group`; component timings add `deploy_p10_seconds` and `postscripts_p10_seconds`.
+- Settings: `GET /settings/registry` (the settings zPodFactory knows: type, default, reader)
+  and `GET /settings/retention` (rows, oldest and size each retention setting keeps, and what a
+  value would delete). Components carry `file_size_bytes` and the download's bytes, expected
+  bytes and timestamps (migration `5b7e3c9a1d24`).
+- Server load. `/stats/host` reads the server running the stack live: CPU %, load, memory,
+  and the free space of the products filesystem. `usage_collect` also samples it every 5
+  minutes, rolled up hourly and daily like the vSphere samples; `/stats/host/history` gives
+  the series. Migration `5b7e3c9a1d24`.
+- Memory sharing and contention per endpoint. Each 5-minute endpoint sample also reads the
+  hosts' performance counters: what TPS saves (shared guest memory minus what backs it),
+  ballooned, swapped and compressed memory, CPU ready and CPU latency (% of time, average and
+  worst host), memory latency, and the worst disk latency. They're in `/stats/endpoints/{id}/live`
+  and `/stats/endpoints/{id}`; `null` when the counters couldn't be read. Migration
+  `5b7e3c9a1d24`.
+- Per-host view of an endpoint. `/stats/endpoints/{id}/hosts` (superadmin) lists each ESXi
+  host of the cluster holding the endpoint's resource pool, as last collected: connection and
+  maintenance, CPU and memory used of capacity, powered-on VMs and their vCPU/vRAM, TPS savings
+  (TPS is per host), reclaim and contention; plus the cluster's DRS state and how evenly the
+  load sits (CPU, memory and VM spread across the hosts in service, the busiest host). Endpoint
+  samples also carry `drs_enabled` and `drs_behavior`. Migration `5b7e3c9a1d24`:
+  each host is also sampled every 5 minutes and rolled up like the endpoint
+  samples; `/stats/endpoints/{id}/hosts/history` gives the series by host name, so a host
+  removed from vCenter and replaced under the same name (a new moref) keeps one line. A host
+  that's gone shows `present: false` and ages out with the retention; the current view only
+  lists the hosts of the last collect.
+- Component usage. `/stats/library` now has `downloads` (downloaded vs available, in progress,
+  failed downloads), `usage` (each downloaded component: size, deploys in the range, zPods
+  holding it now, last used) and `reclaimable_gb`, the space of the components nobody deploys.
+- A `24h` range on every `/stats` route (hourly buckets). On the usage series
+  (`/stats/endpoints/{id}`, `/zpods/{id}/usage/history`) it reads the 5-minute samples; longer
+  ranges read the hourly and daily rollups.
+- Library storage. `/stats/library` now has `storage` (total, used and free space of the
+  filesystem holding the downloaded components, what the components take, and what else uses
+  it), `by_type` (space and count per component type, such as esxi or vcsa) and the 10 largest
+  components; `/stats/library/storage` gives the free-space history. A component's
+  `file_size_bytes` is its directory under `/products`, extracted ISOs included. The
+  filesystem is read live on each call (history stays hourly); a disabled component leaves
+  the breakdown at once. Migration
+  `5b7e3c9a1d24`.
+- `zpodfactory_stats_exclude_prefixes` (comma-separated, `e2e-` by default, so the e2e suite's
+  zPods and users are left out from the start; empty counts all) leaves zPods and users whose
+  name starts with one of the prefixes out of every `/stats` answer, with their deploy runs,
+  engine runs, steps and usage, so test zPods don't skew the numbers. `include_excluded=true` on a `/stats` route counts everything; every
+  answer lists the configured prefixes in `excluded_prefixes`, applied or not. Endpoint capacity and usage
+  stay whole: those VMs really use the cluster.
+- vSphere usage. `/stats/endpoints/{id}/live` (the latest sample of the endpoint's cluster and
+  datastore: capacity, use, demand, allocation, with vCPU per core, vRAM and thin-storage
+  ratios), `/stats/endpoints/{id}` (hourly or daily series) and `/stats/zpods/usage` (heaviest
+  zPods, footprint per profile), superadmin only; `/zpods/{id}/usage` (the zPod's VMs as last
+  collected, `refresh=true` reads its vApp now, at most every 30 s) and
+  `/zpods/{id}/usage/history`, for anyone who can see the zPod. All read samples, never vCenter
+  (except a refresh). Migration `5b7e3c9a1d24`; settings `ff_usage_collect` (default true;
+  an existing row keeps its value),
+  `zpodfactory_metrics_keep_5m_days` (14), `_1h_days` (180) and `_1d_days` (1825).
+- Sizing data. A zPod component's `vcpu`, `vmem`, `vnics` and `vdisks` are now filled with
+  what its VM got, read back after the deploy (not for a vcsa, which installs itself on a
+  nested ESXi). A library component carries `default_sizing` (`vcpu`, `vmem`, `vnics`,
+  `vdisks`, and `source`: `json` from an optional `component_deploy_sizing` block in its JSON,
+  else `ovf` from its OVA's hardware section), so a profile's footprint is known before
+  deploy. Migration `5b7e3c9a1d24`.
+- Engine statistics: `/stats/engine` (runs per flow by final state, p50 and p90 duration,
+  success rate where a run a destroy cancelled doesn't count, a per-bucket series, the latest
+  failures for superadmins), `/stats/engine/live` (runs in flight and the workers of both
+  pools, superadmin only) and `/stats/engine/components` (median and p90 deploy and postscripts
+  time per component, from the activity log). Days Prefect no longer holds come from
+  `metrics.engine_daily`. Migration `5b7e3c9a1d24` creates the `metrics` schema and that table.
+- A zPod activity log. `zpod_events` records each change to a zPod (actions such as a DNS
+  entry, network, storage, NFS export or permission change, with who made it), each operation
+  carried out by a flow (deploy, destroy, component add and remove, routing, disks) with its
+  duration and outcome (`COMPLETED`, `FAILED`, or `CANCELLED` when a destroy stopped it), one
+  step per engine task, and every status change. Read it with `GET /zpods/{id}/events`
+  (`after_id` to poll, `before_id` to page back, `kind`, `action`, `limit`), `GET /zpods/{id}/events/{event_id}` (an operation
+  with its steps) and `GET /zpods/{id}/events/log` (one syslog-style line per event). Anyone who
+  can see a zPod sees its log; secrets in event details are masked. Migration `5b7e3c9a1d24`.
+- Instance statistics under `/stats`: `/stats/overview` (live zPods and the range's peak,
+  created and deleted with a per-bucket series, deploy failures from Prefect, top 3 profiles,
+  median and p90 lifetime), `/stats/zpods`, `/stats/library` and `/stats/users`. Each takes
+  `range` (`7d`, `30d`, `90d`, `12m`, `all`), `bucket` and `tz`, and answers from a 60 s cache.
+  Everyone gets plain instance counts; breakdowns by owner and endpoint are for superadmins.
+  A deploy a destroy cancelled doesn't count as a failure.
+- A zPod records when its destroy finished, in `zpods.deletion_date`, so instance statistics can
+  count destroys per day, concurrent zPods and lifetimes. Migration `5b7e3c9a1d24` adds the
+  column and fills it for zPods already `DELETED` from their last write, which was the destroy.
+- Prefect runs started for a zPod (deploy, destroy, component add and remove, network routing,
+  disks) carry the tags `zpod:<id>`, `profile:<name>` and `endpoint:<id>`, so they can be
+  filtered and grouped per zPod even when a name is reused.
+- Two settings for the coming zPod activity log: `zpodfactory_events_keep_days` (default 0,
+  forever) and `zpodfactory_events_keep_step_days` (default 180). They are added to an existing
+  instance at startup, like the other default settings, and do nothing yet.
+
+#### Changed
+
+- Endpoint usage figures can be `null` when the vCenter section that reads them failed
+  (migration `5b7e3c9a1d24`): in `/stats/endpoints/{id}` samples, `/live`, `/hosts`,
+  `/hosts/history` and `/stats/endpoints/summary`. The endpoint health has `vcenter_partial`
+  (`"VM list: ..."`, null when everything was read; `vcenter_ok` stays true), and
+  `/stats/attention` lists such an endpoint as a warning, `endpoint_partial`.
+- **A user's own zPod quota is `users.max_zpods`** (migration `5b7e3c9a1d24`), set by a
+  superadmin with `PATCH /users/{id}`: the `ff_max_zpods_<username>` settings move there and are
+  deleted (downgrade writes them back). `null` follows `ff_max_zpods_per_user`, `0` is no limit.
+  Creating a new `ff_max_zpods_<username>` setting is refused (422) with a pointer to
+  `zcli user update <user> --max-zpods N`; `ff_max_zpods_per_user` is unchanged.
+- `license_*` settings read `AAAAA-…-EEEEE` for everyone but superadmins.
+- `PUT /components/{id}/disable` is now refused (409) while a profile names the component or a
+  zPod not `DELETED` holds it, and the answer names them. A component a profile or a live zPod
+  refers to is assumed to be in use, and disabling deletes its downloaded file, so it is
+  protected: a later deploy of that profile would otherwise have to download it again first.
+  `force=true` disables it anyway. An already disabled component is unaffected.
 
 #### Fixed
 
+- `ff_unique_zpod_password` is the password every new zPod gets (unset: a random one each),
+  but the settings registry declared it a `bool` defaulting to `false`. It is now a `secret`
+  with no default, and its value reads `********` in `/settings` like
+  `zpodfactory_broadcom_download_token`.
+- The settings registry gives `ff_esxi_hostname_is_fqdn` the default the startup seeds,
+  `true` (was `false`), so the Settings page no longer marks it as modified.
+- `GET /endpoints` lists an endpoint once for a user who reaches it several ways (directly
+  and through a group, or through two groups); it listed it once per way.
 - A zPod name can be live once. The API already refused a name held by a zPod not yet
   `DELETED` (`DELETING` and `DESTROY_FAILED` included), but a deploy flow still running after a
   destroy of its zPod wrote `ACTIVE` back over `DELETED`, next to the new zPod of the same name,
@@ -41,10 +219,95 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   refuses a database that already holds such duplicates and names them: destroy one, or set its
   status to `DELETED`, then upgrade again.
 
+### zcli
+
+#### Added
+
+- `zcli user update --max-zpods N` sets a user's own zPod quota (`0` is no limit) and
+  `--max-zpods-default` clears it back to `ff_max_zpods_per_user`; `zcli user list` has a
+  Max zPods column (exempt for superadmins).
+- `zcli stats` shows the library's free space and its largest component types.
+- `zcli component disable --force` disables a component a profile names or a zPod holds.
+- `zcli zpod usage <zpod>` lists the zPod's VMs with their vCPU, memory, disks and current use
+  (`--refresh` reads them from vCenter now, `--json`).
+- `zcli zpod events <zpod>` prints a zPod's activity log (`--kind`, `--action`, `--limit`,
+  `--follow` to keep printing new events, `--json`).
+- `zcli stats` shows the instance statistics: live zPods and peak, created and deleted with a
+  sparkline, deploy failures, top profiles, median lifetime (`--range`, `--tz`, `--json`).
+
+### zpodsdk
+
+#### Added
+
+- `stats_overview`, `stats_zpods`, `stats_library` and `stats_users`, with their models.
+- `zpods_events_get_all`, `zpods_event_get` and `zpods_events_log`, with their models.
+- `stats_engine`, `stats_engine_live` and `stats_engine_components`, with their models.
+- `stats_host`, `stats_host_history`, `stats_endpoint_live`, `stats_endpoint_series`, `stats_zpods_usage`, `zpods_usage_get` and
+  `zpods_usage_history`, with their models.
+
 ### zPod Engine
+
+#### Added
+
+- `usage_collect` reads each VM's ballooned, swapped and compressed memory and each host's
+  VMs' CPU demand, and records a connection check per endpoint (`metrics.endpoint_health`,
+  migration `5b7e3c9a1d24`): vCenter at every collect, NSX every 15 minutes with short timeouts,
+  after the samples are written. `component_download` records the bytes written every 5 s.
+- `metrics_rollup` measures the component library every hour (each component's directory and
+  the filesystem's free space); a download records its component's size when it completes.
+- `usage_collect`, every 5 minutes on the `zpodengine-metrics` pool while `ff_usage_collect`
+  is true: one vCenter read per endpoint (cluster, hosts, datastore, VMs and their vApps),
+  written as samples per endpoint and per zPod plus each zPod's current VMs. `metrics_rollup`
+  now runs hourly: 5-minute samples into hourly rows, and at midnight hourly into daily rows
+  plus the retentions.
+- A component's default sizing is read when its download completes; a one-off
+  `components_sizing_backfill` deployment reads it for the components already downloaded.
+- `metrics_rollup`, daily at 00:20 UTC on a new `zpodengine-metrics` process pool: rolls
+  Prefect's runs up into `metrics.engine_daily`, applies the activity-log retention settings,
+  and deletes its own Prefect runs after two days.
+- Every zPod flow writes its activity log: one step per task, and its operation closed with the
+  outcome. A one-off `zpod_events_backfill` deployment turns the runs Prefect still holds into
+  operations and steps, marked as backfilled, so the log doesn't start empty.
+- Runs of `usage_collect`, `metrics_rollup` and the two one-off backfills are named after
+  the time they were scheduled for (`collection-run-15:05-UTC`, `rollup-run-15:07-UTC`,
+  `events-backfill-run-…`, `sizing-backfill-run-…`) instead of Prefect's random names; Prefect
+  shows the date beside each run. A scheduled run keeps its random name until it starts.
+
+#### Changed
+
+- `ff_endpoint_ova_staging` is on by default (L1 OVAs staged as templates and cloned per
+  deployment, much faster when deploying many zPods; no longer experimental). The upgrade
+  (migration `5b7e3c9a1d24`) turns it on where it was `false`, the value every earlier install
+  was seeded with; set it back to `false` to opt out.
 
 #### Fixed
 
+- An unreachable vCenter (no route, filtered port, unknown name) fails in about 30 s: 3 connect
+  attempts of 10 s each, then "Unable to connect to host: <host> (3 attempts, 10 s timeout
+  each)". It took about 11 minutes, each attempt waiting out the kernel's SYN retries. Only the
+  TCP connect is bounded, slow vCenter calls keep no timeout; a refused connection (vCenter
+  restarting) and dropped connections keep their retries with backoff.
+- A `usage_collect` run in which any vCenter failed now ends Failed, not Completed, with one
+  last line naming them (`usage_collect: 1 of 2 vCenter failed: <endpoint> (<vCenter>)`) and no
+  traceback (Prefect's "Engine execution exited with unexpected exception" for that returned
+  state is dropped; a flow that raises still logs its traceback). What the host and the other endpoints gave is still written; a run with
+  `ff_usage_collect` off or no ACTIVE endpoint still completes, and the run isn't retried.
+- `usage_collect` with an unreachable vCenter no longer ends "Flow run exceeded timeout of
+  240.0 second(s)" with nothing in its log: it waited for the stuck connection before printing
+  anything. It now names each vCenter it starts on, prints every endpoint's lines as they come,
+  and after 150 s stops waiting, with a `<vCenter> FAILED TimeoutError: timed out after 150 s`
+  line; the other endpoints' lines are kept.
+- `ff_esxi_hostname_is_fqdn` set to `false` now really deploys ESXi with its short hostname:
+  any value turned it on (only `true`, any case, does now). It stays on by default.
+- A profile item's or component add's `vdisks` now adds the disks the OVA lacks instead of
+  skipping them silently (talos and ubuntu OVAs have one disk, so `vdisks: [250]` did nothing):
+  from Hard disk 2 on, an existing disk grows when the size asked is larger and is never
+  shrunk, a missing one is added thin on the first SCSI controller's next free unit. No SCSI
+  controller is ever added: without one, or without a free unit, the disk is skipped with a
+  line saying why. Hard disk 1 is never touched; zcore keeps its own filer-disk rule.
+- A profile item's `vcpu`, `vmem` and `vdisks` now apply to zcore too (they were ignored):
+  `vdisks[0]` sets the filer disk (Hard disk 2, 1024 GiB by default), later entries are
+  ignored. zcore's default sizing lists that filer disk as its last vdisk.
 - The flow image builds again: VCF.PowerCLI 9.1.1 → 9.1.2. Since PowerCLI 9.1.2 was
   published (2026-11-24), installing 9.1.1 also pulled `VMware.Vcf.Sso` 13.5.2, which needs
   `VMware.VimAutomation.Common` 13.5.2 and broke loading `VMware.VimAutomation.Core`: the build
@@ -67,6 +330,20 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 - Enabling a Broadcom-gated component without `zpodfactory_broadcom_download_token` ends in
   `FAILED_AUTHENTICATION` instead of staying `SCHEDULED` forever.
+- The usage collector saves what it could read. Its vCenter read is in sections (hosts,
+  datastore, vApp list, VM list): one failing leaves only its own figures empty (stored as
+  NULL, so the charts gap only those) and the endpoint row, the hosts and the zPods are saved
+  apart, so one part failing no longer loses the others. One VM that can't be read is skipped,
+  the others still count. A read that fails within 30 s (login, cluster) gets one second try
+  5 s later before the endpoint is marked down.
+- A VM deleted while the usage collector reads the endpoint (a zPod being destroyed) no longer
+  fails the whole pass and marks the endpoint's vCenter down: VMs are read through a vCenter view,
+  which leaves out an object deleted meanwhile, instead of one by one (`ManagedObjectNotFound`).
+  A stored vCenter error is the fault's own sentence, not pyVmomi's dump of it.
+- A component whose file the source no longer has (HTTP 404) ends in the new download status
+  `FAILED_NOT_FOUND` instead of `FAILED_UNKNOWN`, and the flow logs the source's response. The
+  Broadcom token is now masked in that log and in the `FAILED_UNKNOWN` one, which printed the
+  full depot URL.
 - vCenter calls survive a dropped connection. `connect()` retries with backoff (2, 4, 8, 16 s),
   calls that are safe to repeat (property reads, `WaitForUpdates`, property filters and container
   views) are replayed after a transport error, and an expired session logs in again once. Tasks
@@ -83,6 +360,34 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 #### Added
 
+- README: an "Upgrading from 0.9.x" section (check out the release first, since 0.9.x's
+  `just zpod-update` lacks the new steps; no deploy running when Prefect isn't reachable; the
+  host status reporter once), and the release note's Stack row says what `just zpod-update`
+  does.
+- `just zpod-update` ends with a notice when the host status reporter isn't installed (no
+  `host-status.json` under `ZPODCORE_HOST_STATUS_PATH`, default `/var/lib/zpodfactory`): the
+  Factory and About pages' updates, reboot and kernel view needs it, installed once with
+  `sudo zsh appliance/bootstrap/zpodfactory-stack.sh --host-status`. The update neither installs
+  it nor fails without it.
+- One database migration for this release, `5b7e3c9a1d24` (from 0.9.2's `7c3f9a2e5b1d`): the
+  schema changes listed above all come from it, applied by prestart as usual.
+- `just zpod-update` dumps the database first (as `just zpodcore-db-dump`; no dump, no
+  update) and prints how to come back with it (`just zpodcore-db-restore <file>`, then
+  `just zpod-update <previous ref>`). It refuses while zPod deploys or destroys run on
+  `zpodengine-pool` (they would be killed; `just zpod-update <target> force` goes on anyway),
+  and starts the activity-log and component-sizing backfills after deploying the flows.
+- `just zpodengine-backfill` starts both backfills by hand (safe to re-run).
+- Appliance host status: `zpodfactory-stack.sh` installs a reporter (script, systemd timer at
+  boot +2 min and hourly, APT hook) writing `/var/lib/zpodfactory/host-status.json` (uptime,
+  kernel running and installed, pending reboot and since when, upgradable Debian and
+  third-party packages, unattended-upgrades, install date, stack script version). Report only.
+  Existing appliances: `sudo zsh zpodfactory-stack.sh --host-status`. zpodapi mounts the
+  directory read-only (`ZPODCORE_HOST_STATUS_PATH`).
+- `zpodenginemetrics` mounts the component library (`ZPODCORE_PRODUCTS_PATH`) read-only at
+  `/products`, to measure its space.
+- A `zpodenginemetrics` service, the worker of the `zpodengine-metrics` process pool. It is
+  built from the flow image and runs the metrics flows as processes, so they never take one
+  of the 8 container slots deploys use. `docker compose up -d` starts it.
 - `e2e/`: a live end-to-end suite that drives `zcli` against a running stack and logs into the
   zPods it deploys with the factory key to check zcore itself: VLAN interfaces, masquerade rules,
   storages and their mount units, NFS exports mounted for real. `just selfservice` in `e2e/`.
@@ -92,6 +397,33 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 - The appliance clones zpodweb from the branch set in the OVF `guestinfo.git_branch`, like
   zpodcore, so a test appliance on a branch gets the matching web UI; it falls back to `main`
   when zpodweb has no branch of that name.
+
+#### Fixed
+
+- `just zpod-update` no longer stops with "zpodapi did not come up" before deploying the
+  flows: it probed the API with `HEAD /`, which answers 405 without `X-zPod-API`, and always on
+  localhost (`localhost:0.0.0.0:8000` when `ZPODAPI_HOSTPORT` is `host:port`). It now sends
+  `GET /` to the host `ZPODAPI_HOSTPORT` names (an appliance binds its own address only),
+  localhost for a bare port, an empty host or `0.0.0.0`.
+- `just zpod-update`'s refusal while zPod flows run on `zpodengine-pool` works when Prefect is
+  bound to a host address (`ZPODENGINE_HOSTPORT=<ip>:8060`, as on an appliance): it probed
+  localhost, couldn't reach Prefect and let the update through silently. It now asks the host
+  `ZPODENGINE_HOSTPORT` names, like the API wait, and says so when Prefect is up but can't be
+  reached; a stopped stack still skips the check, and `force` still overrides it.
+- `just zpod-update`'s way back ("To come back here", and the ref in the database-restore line)
+  named the target itself when the target was checked out by hand before the update (`git
+  checkout <ref> && just zpod-update <ref>`, needed when the recipe in place is an older one). It
+  now names the commit before that checkout, for a release given as `X.Y.Z` (tag `vX.Y.Z`) too.
+  `main` is unchanged, since it gets pulled.
+- A restart in the middle of a metrics run (an update, a reboot, `docker compose restart`) no
+  longer stops `usage_collect` and `metrics_rollup` for good: the killed run stayed RUNNING in
+  Prefect and held the `zpodengine-metrics` pool's one slot, so every later run waited as Late.
+  The metrics worker now marks that pool's RUNNING, PENDING and CANCELLING runs CRASHED when it
+  starts, one log line each. `zpodengine-pool` (zPod deploys) is left alone.
+- `just zpod-update` back to an older release no longer ends with exit 1 ("Justfile does not
+  contain recipe `zpodengine-backfill`"): it starts the backfills only when the checked-out
+  justfile has that recipe. It also removes services the older compose file doesn't know
+  (`docker compose down --remove-orphans`), so `zpodenginemetrics` isn't left behind stopped.
 
 #### Removed
 

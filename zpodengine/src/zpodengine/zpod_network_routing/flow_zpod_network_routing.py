@@ -3,6 +3,7 @@ from prefect import flow
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodNetworkRouting
 from zpodengine.lib import database
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.options import task_options_setup
 from zpodengine.zpod_network_routing.zpod_network_routing_2_artifact import (
     zpod_network_routing_artifact,
@@ -39,7 +40,10 @@ def flow_failed(flow, flow_run, state):
 @flow(
     name="zpod_network_routing",
     flow_run_name="{verb} {zpod_name}/{network_name} by {requested_by}",
-    on_failure=[flow_failed],
+    on_failure=[flow_failed, flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_network_routing(

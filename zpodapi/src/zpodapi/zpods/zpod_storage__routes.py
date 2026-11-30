@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.route_logger import RouteLogger
 
 from .zpod__dependencies import ZpodAnnotations, ZpodDepends
@@ -68,7 +69,18 @@ def storage_create(
     verbose: bool = False,
 ):
     """Partition, format and mount a blank disk of the zPod as /FILER/STORAGEnn."""
-    return zpod_storage_service.create(zpod, storage_in, dry_run, verbose)
+    if not dry_run:
+        activity.action(
+            zpod_storage_service,
+            zpod,
+            "storage.create",
+            f"Storage created on {storage_in.disk}",
+            target=("storage", storage_in.disk),
+            details=storage_in,
+        )
+    result = zpod_storage_service.create(zpod, storage_in, dry_run, verbose)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.post(
@@ -87,7 +99,18 @@ def storage_adopt(
     verbose: bool = False,
 ):
     """Mount an existing ext4 filesystem again (a deleted storage), data intact."""
-    return zpod_storage_service.adopt(zpod, adopt_in, dry_run, verbose)
+    if not dry_run:
+        activity.action(
+            zpod_storage_service,
+            zpod,
+            "storage.adopt",
+            "Storage adopted",
+            target=("storage", "adopt"),
+            details=adopt_in,
+        )
+    result = zpod_storage_service.adopt(zpod, adopt_in, dry_run, verbose)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.put(
@@ -105,7 +128,17 @@ def storage_grow(
     verbose: bool = False,
 ):
     """Grow the partition (or LV) and filesystem into the space a disk grow made."""
-    return zpod_storage_service.grow(zpod, name, dry_run, verbose)
+    if not dry_run:
+        activity.action(
+            zpod_storage_service,
+            zpod,
+            "storage.grow",
+            f"Storage {name} grown",
+            target=("storage", name),
+        )
+    result = zpod_storage_service.grow(zpod, name, dry_run, verbose)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -124,7 +157,17 @@ def storage_delete(
 ):
     """Unmount and forget the mount unit; the filesystem stays on the disk (409
     while it has exports)."""
-    return zpod_storage_service.delete(zpod, name, dry_run, verbose)
+    if not dry_run:
+        activity.action(
+            zpod_storage_service,
+            zpod,
+            "storage.delete",
+            f"Storage {name} deleted (data kept on the disk)",
+            target=("storage", name),
+        )
+    result = zpod_storage_service.delete(zpod, name, dry_run, verbose)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.post(
@@ -142,7 +185,17 @@ def storage_folder_add(
     folder: str,
     folder_in: ZpodStorageFolderCreate,
 ):
-    return zpod_storage_service.folder_add(zpod, name, folder, folder_in)
+    activity.action(
+        zpod_storage_service,
+        zpod,
+        "storage.folder.add",
+        f"Folder {name}/{folder} added",
+        target=("folder", f"{name}/{folder}"),
+        details=folder_in,
+    )
+    result = zpod_storage_service.folder_add(zpod, name, folder, folder_in)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.put(
@@ -160,7 +213,17 @@ def storage_folder_set(
     folder_in: ZpodStorageFolderUpdate,
 ):
     """chown and/or chmod a folder, optionally everything below it."""
-    return zpod_storage_service.folder_set(zpod, name, folder, folder_in)
+    activity.action(
+        zpod_storage_service,
+        zpod,
+        "storage.folder.update",
+        f"Folder {name}/{folder} owner or mode changed",
+        target=("folder", f"{name}/{folder}"),
+        details=folder_in,
+    )
+    result = zpod_storage_service.folder_set(zpod, name, folder, folder_in)
+    zpod_storage_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -178,4 +241,13 @@ def storage_folder_remove(
     force: bool = False,
 ):
     """Delete an unexported folder: empty, or with everything in it when force."""
-    return zpod_storage_service.folder_remove(zpod, name, folder, force)
+    activity.action(
+        zpod_storage_service,
+        zpod,
+        "storage.folder.delete",
+        f"Folder {name}/{folder} deleted" + (" with its contents" if force else ""),
+        target=("folder", f"{name}/{folder}"),
+    )
+    result = zpod_storage_service.folder_remove(zpod, name, folder, force)
+    zpod_storage_service.session.commit()
+    return result

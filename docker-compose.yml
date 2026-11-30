@@ -29,6 +29,8 @@ services:
       - ${ZPODCORE_PRODUCTS_PATH}:/products
       - ./logs:/zpodcore/logs:cached
       - zpod_vol_history:/commandhistory
+      # the appliance's update/reboot status (zpodfactory-stack.sh --host-status)
+      - ${ZPODCORE_HOST_STATUS_PATH:-/var/lib/zpodfactory}:/host-status:ro
 
   zpodpostgres:
     container_name: ${COMPOSE_PROJECT_NAME}-zpodpostgres
@@ -83,6 +85,30 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./zpodengine/bootstrap:/zpodcore/bootstrap:cached
+
+  # Prefect worker of the zpodengine-metrics process pool (metrics flows): built
+  # from the flow image, so the code and its dependencies are here.
+  zpodenginemetrics:
+    container_name: ${COMPOSE_PROJECT_NAME}-zpodenginemetrics
+    build:
+      context: .
+      dockerfile: ./zpodengine/dockerfile
+      target: dev
+    depends_on:
+      - zpodpostgres
+      - zpodengineserver
+    entrypoint: /zpodcore/bootstrap/start_metrics_worker.sh
+    environment:
+      - PREFECT_API_URL=http://zpodengineserver:4200/api
+    working_dir: /zpodcore
+    restart: always
+    volumes:
+      - ./zpodcommon/src/zpodcommon:/zpodcore/src/zpodcommon:cached
+      - ./zpodengine/src/zpodengine:/zpodcore/src/zpodengine:cached
+      - ./zpodengine/bootstrap:/zpodcore/bootstrap:cached
+      - ./.env:/zpodcore/.env
+      # the component library, read-only: metrics_rollup measures its space
+      - ${ZPODCORE_PRODUCTS_PATH}:/products:ro
 
 volumes:
   zpod_vol_history: null

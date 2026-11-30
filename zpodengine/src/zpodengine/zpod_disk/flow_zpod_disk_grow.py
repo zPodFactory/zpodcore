@@ -6,6 +6,7 @@ from zpodcommon import models as M
 from zpodcommon.enums import ZpodDiskStatus
 from zpodengine.lib import database
 from zpodengine.lib.datastore_floor import check_datastore_floor
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.options import task_options_setup
 from zpodengine.zpod_disk.common import (
     GIB,
@@ -84,7 +85,10 @@ def flow_failed(flow, flow_run, state):
 @flow(
     name="zpod_disk_grow",
     flow_run_name="grow disk {zpod_name}/{device} to {size_gb}GiB by {requested_by}",
-    on_failure=[flow_failed],
+    on_failure=[flow_failed, flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_disk_grow(

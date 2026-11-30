@@ -12,11 +12,13 @@ from zpodcli.cmd import (
     zpod_component_cli,
     zpod_disk_cli,
     zpod_dns_cli,
+    zpod_event_cli,
     zpod_info_cli,
     zpod_network_cli,
     zpod_nfs_cli,
     zpod_permission_cli,
     zpod_storage_cli,
+    zpod_usage_cli,
 )
 from zpodcli.lib.utils import (
     JsonOption,
@@ -46,6 +48,8 @@ app.add_typer(zpod_nfs_cli.app, name="nfs")
 app.add_typer(zpod_info_cli.app)
 app.add_typer(zpod_permission_cli.app, name="permission")
 app.add_typer(zpod_storage_cli.app, name="storage")
+app.command(name="events", no_args_is_help=True)(zpod_event_cli.zpod_events)
+app.command(name="usage", no_args_is_help=True)(zpod_usage_cli.zpod_usage)
 
 
 def generate_table(zpods: list[ZpodView], return_table=False):

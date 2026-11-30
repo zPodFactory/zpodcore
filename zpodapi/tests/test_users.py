@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 
 def ignore(data, *keys):
+    keys = (*keys, "max_zpods")  # the quota, tested on its own below
     if isinstance(data, list):
         return [{k: row[k] for k in row if k not in keys} for row in data]
     return {k: data[k] for k in data if k not in keys}
@@ -263,3 +264,22 @@ def test_normaluser_disable_user_by_email(normaluser_client: TestClient):
 def test_superadmin_disable_user_missing(superadmin_client: TestClient):
     response = superadmin_client.patch("/users/username=bad_username/disable")
     assert response.status_code == 404
+
+
+def test_max_zpods_set_by_superadmins_only(client: TestClient):
+    superuser = {"access_token": "APITOKEN_SUPERUSER"}
+    normal = {"access_token": "APITOKEN_NORMALUSER"}
+    me = client.get("/users/me", headers=normal).json()
+    assert me["max_zpods"] is None
+    r = client.patch(f"/users/{me['id']}", json={"max_zpods": 7}, headers=superuser)
+    assert r.json()["max_zpods"] == 7
+    client.patch(f"/users/{me['id']}", json={"max_zpods": 99}, headers=normal)
+    assert client.get("/users/me", headers=normal).json()["max_zpods"] == 7
+    r = client.patch(f"/users/{me['id']}", json={"max_zpods": None}, headers=superuser)
+    assert r.json()["max_zpods"] is None
+    act = {
+        a["user_id"]: a
+        for a in client.get("/stats/users/activity", headers=superuser).json()
+    }
+    assert act[me["id"]]["quota_own"] is False and act[me["id"]]["zpods"] >= 0
+    assert client.get("/stats/users/activity", headers=normal).status_code == 403

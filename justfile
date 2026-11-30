@@ -107,8 +107,8 @@ zpod-release-check:
   python3 {{justfile_directory()}}/tools/release.py --check
   python3 {{justfile_directory()}}/tools/version_markers.py --check
 
-# Update the stack to main, a release (0.9.1) or any git ref (v0.9.0-2-g3f85190)
-zpod-update target="main":
+# Update the stack to main, a release (0.9.1) or any git ref (v0.9.0-2-g3f85190); force: even with deploys running
+zpod-update target="main" force="":
   #!/usr/bin/env bash
   set -euo pipefail
   cd {{justfile_directory()}}
@@ -118,10 +118,52 @@ zpod-update target="main":
     exit 1
   fi
 
+  # The URL a published port answers on: *_HOSTPORT is a port or host:port, and the
+  # service listens on that host only, localhost when it is empty or 0.0.0.0.
+  url_of() {
+    local hostport="$1" host=localhost
+    case "$hostport" in *:*) host="${hostport%:*}" ;; esac
+    case "$host" in ""|0.0.0.0) host=localhost ;; esac
+    echo "http://${host}:${hostport##*:}"
+  }
+
   target="{{target}}"
   current="$(git describe --tags 2>/dev/null || echo none)"
+  # Already on the target: checked out by hand first (an older recipe lacks this one), so the
+  # ref to come back to is the one before that checkout. main is left alone: it gets pulled.
+  # shortcut: a re-run on a branch that has moved upstream also points back one checkout.
+  ref="$target"; [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && ref="v$target"
+  if [ "$target" != main ] && [ "$(git rev-parse -q --verify "$ref^{commit}")" = "$(git rev-parse HEAD)" ] \
+    && previous="$(git describe --tags 'HEAD@{1}' 2>/dev/null)" && [ "$previous" != "$current" ]; then
+    current="$previous"
+  fi
+  # zPod deploys and destroys in flight would die with the stack (the metrics pool's runs don't matter).
+  # A stopped stack has none, so the check is skipped then.
+  if [ "{{force}}" != force ] && [ -n "$(docker compose ps -q --status running zpodengineserver 2>/dev/null)" ]; then
+    prefect="$(url_of "${ZPODENGINE_HOSTPORT:-4200}")/api"
+    if runs="$(curl -fs -X POST "$prefect/flow_runs/filter" -H 'content-type: application/json' \
+      -d '{"flow_runs":{"state":{"type":{"any_":["RUNNING","PENDING"]}}},"work_pools":{"name":{"any_":["zpodengine-pool"]}}}' \
+      2>/dev/null)"; then
+      busy="$(echo "$runs" | python3 -c 'import json, sys
+  for r in json.load(sys.stdin): print("  %-8s %s" % (r["state"]["type"], r["name"]))')"
+    else
+      echo "Prefect not reachable at $prefect: can't check for running zPod flows." >&2
+      busy=""
+    fi
+    if [ -n "$busy" ]; then
+      echo "Flow runs in progress on zpodengine-pool; updating now would kill them:" >&2
+      echo "$busy" >&2
+      echo "Wait for them to finish, or update anyway: just zpod-update $target force" >&2
+      exit 1
+    fi
+  fi
+  # The running stack's database, before anything changes: no dump, no update.
+  dumped="$(just zpodcore-db-dump)" || { echo "The database dump failed: nothing changed." >&2; exit 1; }
+  dump="${dumped%% *}"
   cat <<EOF
   Updating zpodcore ${current} -> ${target}. To come back here: just zpod-update ${current}
+  Database dumped to ${dump}. To come back with the data as it is now:
+    just zpodcore-db-restore ${dump}, then just zpod-update ${current}
   Read "Upgrading" in README.md first when crossing a minor version (0.7.x -> 0.8.x needs a
   database backup, a Prefect volume wipe and the zcore transition).
   EOF
@@ -137,17 +179,30 @@ zpod-update target="main":
     git checkout "$target"
   fi
   docker compose build
-  docker compose down
+  # An older checkout's compose file lacks newer services (zpodenginemetrics): remove them too.
+  docker compose down --remove-orphans
   docker compose up -d
 
-  # The API answers with X-zPod-API once prestart (migrations, default settings) is done.
-  api="http://localhost:${ZPODAPI_HOSTPORT:-8000}"
+  # The API answers GET / with X-zPod-API once prestart (migrations, default settings) is
+  # done (HEAD / is a 405).
+  api="$(url_of "${ZPODAPI_HOSTPORT:-8000}")"
   for i in $(seq 1 60); do
-    if curl -fsI "$api/" 2>/dev/null | grep -qi '^x-zpod-api:'; then break; fi
+    if curl -fs -o /dev/null -D - "$api/" 2>/dev/null | grep -qi '^x-zpod-api:'; then break; fi
     [ "$i" = 60 ] && { echo "zpodapi did not come up at $api" >&2; exit 1; }
     sleep 2
   done
   just zpodengine-deploy-all
+  # Recipes below run from the checked-out justfile; an older one may not have them.
+  if just --show zpodengine-backfill >/dev/null 2>&1; then just zpodengine-backfill; fi
+
+  # Report only: installing it needs root, and the update doesn't depend on it.
+  if [ ! -f "${ZPODCORE_HOST_STATUS_PATH:-/var/lib/zpodfactory}/host-status.json" ]; then
+    echo
+    echo "After this update: the host status reporter isn't installed, so the Factory and"
+    echo "About pages can't show this appliance's updates, pending reboot and kernel."
+    echo "Install it once (report only, safe to rerun):"
+    echo "  sudo zsh appliance/bootstrap/zpodfactory-stack.sh --host-status"
+  fi
 
 # Generate coverage docs
 zpodapi-coverage:
@@ -310,6 +365,11 @@ zcore-transition:
 # Deploy all Flows
 zpodengine-deploy-all:
   just zpodengine-prefect --no-prompt deploy --all
+
+# Start the activity-log and component-sizing backfills (safe to re-run, doesn't wait)
+zpodengine-backfill:
+  just zpodengine-prefect deployment run zpod_events_backfill/zpod_events_backfill
+  just zpodengine-prefect deployment run components_sizing_backfill/components_sizing_backfill
 
 # Manually Run Command
 zpodengine-cmd *args:

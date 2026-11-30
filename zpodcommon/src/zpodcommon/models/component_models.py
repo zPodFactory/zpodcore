@@ -1,7 +1,10 @@
 import json
+from datetime import datetime
 from functools import cached_property
+from typing import Any
 
-from sqlmodel import Field
+from sqlalchemy import BigInteger
+from sqlmodel import JSON, Column, Field
 
 from zpodcommon.models.model_base import ModelBase
 
@@ -22,6 +25,26 @@ class Component(CommonDatesMixin, ModelBase, table=True):
     status: str = Field(..., nullable=True)
     download_status: str = Field(..., nullable=True)
     file_checksum: str = Field(..., nullable=False)
+    # vcpu, vmem (GB), vnics, vdisks (GB) and source ("json" from the component's
+    # component_deploy_sizing, else "ovf" from the OVA's hardware section)
+    default_sizing: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
+    # bytes of its directory under /products (the file, plus an extracted ISO),
+    # measured hourly by metrics_rollup; None when not downloaded
+    file_size_bytes: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    # a download in flight: bytes on disk and expected, when it started and when the
+    # bytes were last read (every 5 s), for its speed and time left
+    download_bytes: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    download_expected_bytes: int | None = Field(
+        default=None, sa_column=Column(BigInteger, nullable=True)
+    )
+    download_started_at: datetime | None = Field(default=None, nullable=True)
+    download_updated_at: datetime | None = Field(default=None, nullable=True)
 
     @cached_property
     def component_json(self) -> dict:

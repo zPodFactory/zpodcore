@@ -6,13 +6,12 @@ from zpodcommon.lib.vmware import vCenter
 from zpodengine.lib import database
 from zpodengine.lib.datastore_floor import check_endpoint_datastore_floor
 from zpodengine.lib.ovfdeployer import ovf_deployer
+from zpodengine.lib.sizing import ZCORE_FILER_DISK_GB, record_sizing
 from zpodengine.lib.vcsadeployer import vcsa_deployer
 from zpodengine.zpod_component_add.zpod_component_add_utils import (
     handle_zpod_component_add_failure,
 )
 from zpodengine.zpod_disk.common import ensure_deploy_rows
-
-ZCORE_FILER_DISK_GB = 1024
 
 
 @task
@@ -54,12 +53,18 @@ def zpod_component_add_deploy(
                     # disk flows find a disk there; read at the first power-on.
                     if vc.set_disk_enable_uuid(vm):
                         print("Set disk.EnableUUID (not in the OVA)")
-                    # The filer disk, formatted by zcore-init as STORAGE01.
-                    print("Add Second Disk (1024 GiB, SCSI 0:1)")
-                    vc.add_vdisk(vm, ZCORE_FILER_DISK_GB, unit=1)
+                    vc.set_vm_configuration(vm=vm, vcpu=vcpu, vmem_gb=vmem)
+                    # The filer disk, formatted by zcore-init as STORAGE01. vdisks
+                    # resizes from Hard disk 2 on, which here is this disk.
+                    filer_gb = vdisks[0] if vdisks else ZCORE_FILER_DISK_GB
+                    if vdisks and len(vdisks) > 1:
+                        print(f"zcore: vdisks after the first ignored: {vdisks[1:]}")
+                    print(f"Add Second Disk ({filer_gb} GiB, SCSI 0:1)")
+                    vc.add_vdisk(vm, filer_gb, unit=1)
                     ensure_deploy_rows(session, zpod_component.zpod, vc, vm)
                     # Power On VM
                     print("PowerOn VM")
+                    record_sizing(session, zpod_component, vm)
                     vc.poweron_vm(vm)
 
             case "vyos":
@@ -75,6 +80,7 @@ def zpod_component_add_deploy(
                     vm = vc.get_vm(name=zpod_component.fqdn)
                     # Power On VM
                     print("PowerOn VM")
+                    record_sizing(session, zpod_component, vm)
                     vc.poweron_vm(vm)
 
             case "vcsa":
@@ -99,6 +105,7 @@ def zpod_component_add_deploy(
                         vdisks_gb=vdisks,
                     )
                     print("Start VM")
+                    record_sizing(session, zpod_component, vm)
                     vc.poweron_vm(vm)
 
             # Proxmox Datacenter Manager and Proxmox Backup Server are deployed non nested
@@ -120,6 +127,7 @@ def zpod_component_add_deploy(
                     )
 
                     print("Start VM")
+                    record_sizing(session, zpod_component, vm)
                     vc.poweron_vm(vm)
 
             case _:
@@ -149,4 +157,5 @@ def zpod_component_add_deploy(
                     )
 
                     print("Start VM")
+                    record_sizing(session, zpod_component, vm)
                     vc.poweron_vm(vm)

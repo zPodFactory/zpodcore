@@ -6,8 +6,9 @@ from zpodapi import settings
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import enums
 from zpodcommon import models as M
+from zpodcommon.lib import events
 from zpodcommon.lib.dbutils import DBUtils
-from zpodcommon.lib.zpodengine_client import ZpodEngineClient
+from zpodcommon.lib.zpodengine_client import ZpodEngineClient, zpod_flow_tags
 
 from ..profiles.profile__utils import validate_fqdn_length
 from ..profiles.profile__utils import validate_profile as validate_profile_util
@@ -32,6 +33,46 @@ class ZpodService(ServiceBase):
         return self.get_zpod_records(
             where=[M.Zpod.status.not_in([enums.ZpodStatus.DELETED.value])],
         ).all()
+
+    def footprint(self):
+        ids = [z.id for z in self.get_all()]
+        if not ids:
+            return []
+        on = M.ZpodVmCurrent.power_state == "on"
+        rows = self.session.exec(
+            select(
+                M.ZpodVmCurrent.zpod_id,
+                func.count(),
+                func.count().filter(on),
+                func.coalesce(func.sum(M.ZpodVmCurrent.vcpu).filter(on), 0),
+                func.coalesce(func.sum(M.ZpodVmCurrent.vmem_mb).filter(on), 0),
+                func.coalesce(func.sum(M.ZpodVmCurrent.mem_host_mb), 0),
+                func.coalesce(func.sum(M.ZpodVmCurrent.mem_guest_mb), 0),
+                func.coalesce(
+                    func.sum(
+                        M.ZpodVmCurrent.mem_balloon_mb
+                        + M.ZpodVmCurrent.mem_swapped_mb
+                        + M.ZpodVmCurrent.mem_compressed_mb
+                    ),
+                    0,
+                ),
+                func.max(M.ZpodVmCurrent.updated_at),
+            )
+            .where(M.ZpodVmCurrent.zpod_id.in_(ids))
+            .group_by(M.ZpodVmCurrent.zpod_id)
+        ).all()
+        keys = (
+            "zpod_id",
+            "vms",
+            "vms_on",
+            "vcpu",
+            "vmem_mb",
+            "mem_host_mb",
+            "mem_guest_mb",
+            "mem_reclaimed_mb",
+            "updated_at",
+        )
+        return [dict(zip(keys, r, strict=True)) for r in rows]
 
     def get(self, *, id=None, name=None, name_insensitive=None):
         where = []
@@ -116,16 +157,11 @@ class ZpodService(ServiceBase):
                 detail="Name must start with a letter",
             )
 
-        # FF (Feature Flag) support for max zpods per user.
-        # ff_max_zpods_<username> fully overrides the global ff_max_zpods_per_user
-        # for that user (any value, including 0/invalid meaning "infinite").
-        # Superadmins are exempt.
+        # Max zPods per user: the user's own max_zpods fully overrides the global
+        # ff_max_zpods_per_user (0 meaning no limit). Superadmins are exempt.
         if not current_user.superadmin:
-            user_raw = DBUtils.get_setting_value(
-                f"ff_max_zpods_{current_user.username}"
-            )
-            if user_raw is not None:
-                max_allowed = _parse_positive_int(user_raw)
+            if current_user.max_zpods is not None:
+                max_allowed = _parse_positive_int(str(current_user.max_zpods))
             else:
                 max_allowed = _parse_positive_int(
                     DBUtils.get_setting_value("ff_max_zpods_per_user")
@@ -172,10 +208,11 @@ class ZpodService(ServiceBase):
         self.session.flush()
 
         zpod_engine = ZpodEngineClient()
-        zpod_engine.create_flow_run_by_name(
+        run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_deploy",
             deployment_name="zpod_deploy",
             run_name=f"Deploy {zpod.name}",
+            tags=zpod_flow_tags(zpod),
             zpod_id=zpod.id,
             enet_name=(
                 f"{settings.SITE_ID}-{item_in.enet_name}-enet-project"
@@ -186,6 +223,24 @@ class ZpodService(ServiceBase):
             zpod_name=zpod.name,
         )
 
+        events.record(
+            self.session,
+            zpod.id,
+            action="zpod.create",
+            actor=current_user,
+            target=("zpod", zpod.name),
+            message=f"zPod {zpod.name} created on endpoint {zpod.endpoint_id}, profile {zpod.profile}",
+            details={"profile": zpod.profile, "endpoint_id": zpod.endpoint_id},
+        )
+        events.open_operation(
+            self.session,
+            zpod.id,
+            action="zpod.deploy",
+            flow_run_id=(run or {}).get("id"),
+            actor=current_user,
+            target=("zpod", zpod.name),
+            message=f"Deploy {zpod.name}, profile {zpod.profile}",
+        )
         # Only commit if zpodengine flow scheduled properly
         self.session.commit()
         return zpod
@@ -211,13 +266,24 @@ class ZpodService(ServiceBase):
 
     def delete(self, *, zpod: M.Zpod):
         zpod_engine = ZpodEngineClient()
-        zpod_engine.create_flow_run_by_name(
+        run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_destroy",
             deployment_name="zpod_destroy",
             run_name=f"Destroy {zpod.name}",
+            tags=zpod_flow_tags(zpod),
             zpod_id=zpod.id,
             zpod_name=zpod.name,
         )
+        events.open_operation(
+            self.session,
+            zpod.id,
+            action="zpod.destroy",
+            flow_run_id=(run or {}).get("id"),
+            actor=self.current_user,
+            target=("zpod", zpod.name),
+            message=f"Destroy {zpod.name}",
+        )
+        self.session.commit()
         return None
 
     def get_zpod_records(
