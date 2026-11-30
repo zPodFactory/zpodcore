@@ -29,6 +29,8 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ## [Unreleased]
 
+## [0.99.0] — 2026-11-30
+
 The 1.0 candidate: zPodFactory now measures itself. The API reports on zPods, profiles,
 users, the component library, the engine and the vSphere endpoints, over 24 hours to 12
 months. Every zPod keeps an activity log, the engine collects vCenter usage every 5 minutes
