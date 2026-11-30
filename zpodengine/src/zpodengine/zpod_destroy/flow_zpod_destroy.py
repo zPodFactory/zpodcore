@@ -2,7 +2,9 @@ from prefect import flow
 
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodStatus
+from zpodcommon.lib.zpod_status import set_zpod_status
 from zpodengine.lib import database
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.options import task_options_setup
 from zpodengine.zpod_destroy.zpod_destroy_1_prep import zpod_destroy_prep
 from zpodengine.zpod_destroy.zpod_destroy_2_dnsmasq import (
@@ -23,7 +25,7 @@ from zpodengine.zpod_destroy.zpod_destroy_6_finalize import (
 def flow_failed(flow, flow_run, state):
     with database.get_session_ctx() as session:
         zpod = session.get(M.Zpod, flow_run.parameters["zpod_id"])
-        zpod.status = ZpodStatus.DESTROY_FAILED
+        set_zpod_status(zpod, ZpodStatus.DESTROY_FAILED, destroy=True)
         session.add(zpod)
         session.commit()
 
@@ -31,7 +33,10 @@ def flow_failed(flow, flow_run, state):
 @flow(
     name="zpod_destroy",
     flow_run_name="Destroy {zpod_name}",
-    on_failure=[flow_failed],
+    on_failure=[flow_failed, flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_destroy(

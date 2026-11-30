@@ -2,6 +2,7 @@ import atexit
 import datetime
 import http.client
 import logging
+import socket
 import ssl
 import time
 from contextlib import nullcontext
@@ -19,6 +20,12 @@ logger = logging.getLogger(__name__)
 # and friends. Retry with backoff: 2, 4, 8, 16s, ~30s in total.
 VCENTER_RETRIES = 4
 VCENTER_RETRY_BACKOFF = 2.0
+
+# An unreachable vCenter (no route, filtered, DNS) gives up in ~30 s rather than
+# waiting out the kernel's SYN retries (~130 s) on every attempt. Only the TCP
+# connect is bounded: pyVmomi's own timeout would also cut every later slow read.
+VCENTER_CONNECT_TIMEOUT = 10
+VCENTER_CONNECT_ATTEMPTS = 3
 
 # Calls that only read, or that create/destroy session-scoped helpers
 # (property filters, container views). Replaying them after a dropped
@@ -63,11 +70,30 @@ class vCenter:
 
     def connect(self):
         self.si = None
-        for attempt in range(VCENTER_RETRIES + 1):
+        unreachable = 0
+        attempt = 0
+        while True:
+            print(f"Initializing vCenter connection {self.host} with user {self.user}")
             try:
+                socket.create_connection(
+                    (self.host, 443), timeout=VCENTER_CONNECT_TIMEOUT
+                ).close()
+            except ConnectionRefusedError:
+                pass  # up but not listening (vCenter restarting): SmartConnect's backoff
+            except OSError as e:
+                unreachable += 1
                 print(
-                    f"Initializing vCenter connection {self.host} with user {self.user}"
+                    f"vCenter {self.host}: unreachable, {type(e).__name__}: {e} "
+                    f"(attempt {unreachable}/{VCENTER_CONNECT_ATTEMPTS})"
                 )
+                if unreachable >= VCENTER_CONNECT_ATTEMPTS:
+                    raise ConnectionError(
+                        f"Unable to connect to host: {self.host} "
+                        f"({VCENTER_CONNECT_ATTEMPTS} attempts, "
+                        f"{VCENTER_CONNECT_TIMEOUT:g} s timeout each)"
+                    ) from e
+                continue
+            try:
                 self.si = connect.SmartConnect(
                     host=self.host,
                     user=self.user,
@@ -77,12 +103,13 @@ class vCenter:
                 break
             except vim.fault.InvalidLogin as e:
                 raise ConnectionError("Invalid username or password.") from e
-            except OSError as e:
+            except OSError as e:  # reachable, then dropped: the usual backoff
                 if attempt >= VCENTER_RETRIES:
                     raise ConnectionError(
                         f"Unable to connect to host: {self.host}."
                     ) from e
                 self._wait_before_retry("connect", e, attempt)
+                attempt += 1
         atexit.register(connect.Disconnect, self.si)
         self._install_retrying_stub()
 
@@ -222,9 +249,39 @@ class vCenter:
         container = self.si.content.viewManager.CreateContainerView(
             root, [vimtype], True
         )
-        view = container.view
-        container.Destroy()
-        return self.get_props(data=view, props=props) if props else view
+        try:
+            if not props:
+                return container.view
+            # Read through the view, not a list of its objects: an object deleted
+            # meanwhile (a zPod being destroyed) is then left out, where listing it
+            # fails the whole read with ManagedObjectNotFound.
+            PC = vmodl.query.PropertyCollector
+            spec = PC.FilterSpec(
+                objectSet=[
+                    PC.ObjectSpec(
+                        obj=container,
+                        skip=True,
+                        selectSet=[
+                            PC.TraversalSpec(
+                                name="view",
+                                path="view",
+                                skip=False,
+                                type=vim.view.ContainerView,
+                            )
+                        ],
+                    )
+                ],
+                propSet=[
+                    PC.PropertySpec(
+                        type=vimtype,
+                        pathSet=props if isinstance(props, list) else [props],
+                        all=False,
+                    )
+                ],
+            )
+            return self._retrieve(spec)
+        finally:
+            container.Destroy()
 
     def get_portgroups(self, props=None):
         return self.get_obj_list(vim.Network, props=props)
@@ -309,9 +366,14 @@ class vCenter:
             props = [props]
 
         pc = self.si.content.propertyCollector
-        filter_spec = self.create_filter_spec(pc, data, props, type(data[0]))
+        return self._retrieve(self.create_filter_spec(pc, data, props, type(data[0])))
+
+    def _retrieve(self, filter_spec) -> list[dict]:
+        pc = self.si.content.propertyCollector
         options = vmodl.query.PropertyCollector.RetrieveOptions()
         result = pc.RetrievePropertiesEx([filter_spec], options)
+        if result is None:  # nothing matched
+            return []
         ret = self.gather_prop_results(result)
         while result.token:
             result = pc.ContinueRetrievePropertiesEx(token=result.token)
@@ -825,26 +887,71 @@ class vCenter:
         task_id = vm.ReconfigVM_Task(spec)
         task.WaitForTask(task_id)
 
-    def set_vm_vdisk(self, vm: vim.VirtualMachine, vdisk_gb: int, disk_number: int):
-        disk_label = f"Hard disk {disk_number}"
-        disk_size = int(vdisk_gb) * 1024 * 1024 * 1024
-        disk = None
-        for device in vm.config.hardware.device:
-            if hasattr(device.backing, "fileName"):
-                if device.deviceInfo.label == disk_label:
-                    disk = device
-                    break
-        if disk:
-            if disk.capacityInBytes < disk_size:
-                disk.capacityInBytes = disk_size
-                updated_spec = vim.vm.device.VirtualDeviceSpec(
-                    device=disk,
-                    operation="edit",
+    @staticmethod
+    def vdisk_plan(
+        existing_gb: dict[int, int], vdisks_gb: list[int], start: int = 2
+    ) -> list[tuple[str, int, int]]:
+        """(action, disk number, GB) per vdisks entry, from Hard disk `start` on:
+        grow an existing smaller disk, keep one as large or larger (never shrink),
+        add a missing one. `existing_gb` maps disk number to its size in GB."""
+        plan = []
+        for number, gb in enumerate(map(int, vdisks_gb), start):
+            have = existing_gb.get(number)
+            if have is None:
+                plan.append(("add", number, gb))
+            elif have < gb:
+                plan.append(("grow", number, gb))
+            else:
+                plan.append(("keep", number, have))
+        return plan
+
+    def set_vm_vdisks(
+        self, vm: vim.VirtualMachine, vdisks_gb: list[int], start: int = 2
+    ) -> None:
+        """Size Hard disk `start`, `start`+1… to `vdisks_gb`: grow, never shrink, and
+        add the disks the VM lacks (thin, on the first SCSI controller's next free
+        unit; no controller is ever added). Hard disk 1 is never touched."""
+        by_number = {
+            int(d.deviceInfo.label.removeprefix("Hard disk ")): d
+            for d in self.vdisks(vm)
+            if d.deviceInfo.label.startswith("Hard disk ")
+        }
+        existing = {n: d.capacityInBytes // 1024**3 for n, d in by_number.items()}
+        for action, number, gb in self.vdisk_plan(existing, vdisks_gb, start):
+            if action == "keep":
+                print(f"Hard disk {number}: {gb}GB, left as is (never shrunk)")
+            elif action == "grow":
+                print(f"Hard disk {number}: grow to {gb}GB")
+                disk = by_number[number]
+                disk.capacityInBytes = gb * 1024**3
+                disk.capacityInKB = gb * 1024**2
+                spec = vim.vm.ConfigSpec(
+                    deviceChange=[
+                        vim.vm.device.VirtualDeviceSpec(
+                            operation=vim.vm.device.VirtualDeviceSpec.Operation.edit,
+                            device=disk,
+                        )
+                    ]
                 )
-                spec = vim.vm.ConfigSpec()
-                spec.deviceChange = [updated_spec]
-                task_id = vm.ReconfigVM_Task(spec)
-                task.WaitForTask(task_id)
+                task.WaitForTask(vm.ReconfigVM_Task(spec))
+            else:
+                if not any(
+                    isinstance(d, vim.vm.device.VirtualSCSIController)
+                    and d.key == self.SCSI_CONTROLLER_KEY
+                    for d in vm.config.hardware.device
+                ):
+                    print(
+                        f"Hard disk {number}: {gb}GB not added, the VM has no SCSI "
+                        f"controller {self.SCSI_CONTROLLER_KEY} (none is ever added)"
+                    )
+                    continue
+                try:
+                    unit = self.next_free_scsi_unit(vm)
+                except ValueError as e:
+                    print(f"Hard disk {number}: {gb}GB not added, {e}")
+                    continue
+                print(f"Hard disk {number}: add {gb}GB (thin, SCSI 0:{unit})")
+                self.add_vdisk(vm, gb, unit)
 
     def set_vm_configuration(
         self,
@@ -862,7 +969,7 @@ class vCenter:
         - CPU: sets vCPU count if `vcpu` is provided
         - Memory: sets memory (GB) if `vmem_gb` is provided
         - NICs: ensures VM has at least `vnic_num` NICs if provided
-        - Disks: resizes disks listed in `vdisks_gb`, starting at "Hard disk {vdisk_start_number}"
+        - Disks: `vdisks_gb` sizes Hard disk {vdisk_start_number} on (see set_vm_vdisks)
         """
         if vcpu is not None:
             print(f"Set CPU to {vcpu}")
@@ -877,9 +984,7 @@ class vCenter:
             self.set_vm_vnic(vm=vm, vnic_num=vnic_num)
 
         if vdisks_gb:
-            for disk_number, vdisk_gb in enumerate(vdisks_gb, vdisk_start_number):
-                print(f"Resize Hard disk {disk_number} to {vdisk_gb}GB")
-                self.set_vm_vdisk(vm=vm, vdisk_gb=vdisk_gb, disk_number=disk_number)
+            self.set_vm_vdisks(vm, vdisks_gb, vdisk_start_number)
 
     # ── virtual disks by device key and disk UUID (zcore storage capabilities) ──
 

@@ -67,7 +67,6 @@ def upgrade():
         )
 
 
-
 def downgrade():
     op.create_index("ix_endpoints_name", "endpoints", ["name"], unique=True)
     op.add_column(

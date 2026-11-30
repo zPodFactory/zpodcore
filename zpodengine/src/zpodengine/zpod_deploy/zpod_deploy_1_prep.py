@@ -6,13 +6,13 @@ from sqlmodel import select
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodNetworkKind, ZpodStatus
 from zpodcommon.lib.dbutils import DBUtils
+from zpodcommon.lib.zpod_status import set_zpod_status
 from zpodengine.lib import database
 from zpodengine.lib.network import (
     ZPOD_PUBLIC_NETWORK_PREFIXLEN,
     get_zpod_all_subnets,
     get_zpod_primary_subnet,
 )
-from zpodengine.lib.zpod_status import set_zpod_status
 
 
 @task(tags=["atomic_operation"])

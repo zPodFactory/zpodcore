@@ -77,6 +77,20 @@ class PrefectDiagnostics:
         except httpx.HTTPError:
             return []
 
+    def runs_tagged(self, tag: str, limit: int = 200) -> list[dict]:
+        """Flow runs carrying ``tag`` (oldest first), or [] if Prefect can't say.
+        zpodapi tags every run it starts for a zPod zpod:<id>, profile:<name>
+        and endpoint:<id>; unlike run names, zpod:<id> never repeats."""
+        try:
+            resp = self._client.post(
+                f"{self.api_url}/flow_runs/filter",
+                json={"flow_runs": {"tags": {"all_": [tag]}}, "sort": "EXPECTED_START_TIME_ASC", "limit": limit},
+            )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPError:
+            return []
+
     def wait_for_flow_run(
         self, name_contains: str, *, timeout_seconds: int, interval_seconds: int = 5
     ) -> dict | None:
@@ -147,3 +161,19 @@ class PrefectDiagnostics:
         if not run:
             return f"Prefect UI (no matching flow run found for '{name_contains}'): {self.ui_url}"
         return f"Prefect flow run '{run.get('name')}' [{run.get('state_type')}]: {self.ui_link(run['id'])}"
+
+
+def zpod_tags(zpod) -> list[str]:
+    """The tags zpodapi puts on a zPod's flow runs, from its API view."""
+    return [f"zpod:{zpod.id}", f"profile:{zpod.profile}", f"endpoint:{zpod.endpoint.id}"]
+
+
+def assert_run_tagged(prefect_diag: PrefectDiagnostics, zpod, name_prefix: str) -> dict:
+    """The zPod's run whose name starts with ``name_prefix`` carries its three tags."""
+    runs = [r for r in prefect_diag.runs_tagged(f"zpod:{zpod.id}") if r["name"].startswith(name_prefix)]
+    assert runs, f"no run tagged zpod:{zpod.id} named {name_prefix}*"
+    run = runs[-1]
+    assert sorted(zpod_tags(zpod)) == sorted(t for t in run["tags"] if t.split(":")[0] in ("zpod", "profile", "endpoint")), (
+        f"run {run['name']} tags {run['tags']}, expected {zpod_tags(zpod)}"
+    )
+    return run

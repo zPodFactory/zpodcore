@@ -1,0 +1,242 @@
+from http import HTTPStatus
+from typing import Any
+
+import httpx
+
+from ... import errors
+from ...client import AuthenticatedClient, Client
+from ...models.http_validation_error import HTTPValidationError
+from ...models.stats_bucket import StatsBucket
+from ...models.stats_profile_use import StatsProfileUse
+from ...models.stats_range import StatsRange
+from ...types import UNSET, Response, Unset
+
+
+class StatsProfiles:
+    def __init__(self, client: AuthenticatedClient | Client) -> None:
+        self.client = client
+
+    def _get_kwargs(
+        self,
+        *,
+        range_: StatsRange | Unset = UNSET,
+        bucket: None | StatsBucket | Unset = UNSET,
+        tz: str | Unset = "UTC",
+        include_excluded: bool | Unset = False,
+    ) -> dict[str, Any]:
+
+        params: dict[str, Any] = {}
+
+        json_range_: str | Unset = UNSET
+        if not isinstance(range_, Unset):
+            json_range_ = range_.value
+
+        params["range"] = json_range_
+
+        json_bucket: None | str | Unset
+        if isinstance(bucket, Unset):
+            json_bucket = UNSET
+        elif isinstance(bucket, StatsBucket):
+            json_bucket = bucket.value
+        else:
+            json_bucket = bucket
+        params["bucket"] = json_bucket
+
+        params["tz"] = tz
+
+        params["include_excluded"] = include_excluded
+
+        params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
+
+        _kwargs: dict[str, Any] = {
+            "method": "get",
+            "url": "/stats/profiles",
+            "params": params,
+        }
+
+        return _kwargs
+
+    def _parse_response(
+        self, *, response: httpx.Response
+    ) -> HTTPValidationError | list[StatsProfileUse] | None:
+        if response.status_code == 200:
+            response_200 = []
+            _response_200 = response.json()
+            for response_200_item_data in _response_200:
+                response_200_item = StatsProfileUse.from_dict(response_200_item_data)
+
+                response_200.append(response_200_item)
+
+            return response_200
+
+        if response.status_code == 422 and not self.client.raise_on_unexpected_status:
+            response_422 = HTTPValidationError.from_dict(response.json())
+
+            return response_422
+
+        if self.client.raise_on_unexpected_status:
+            raise errors.UnexpectedStatus(response.status_code, response.content)
+        else:
+            return None
+
+    def _build_response(
+        self, *, response: httpx.Response
+    ) -> Response[HTTPValidationError | list[StatsProfileUse]]:
+        return Response(
+            status_code=HTTPStatus(response.status_code),
+            content=response.content,
+            headers=response.headers,
+            parsed=self._parse_response(response=response),
+        )
+
+    def sync_detailed(
+        self,
+        *,
+        range_: StatsRange | Unset = UNSET,
+        bucket: None | StatsBucket | Unset = UNSET,
+        tz: str | Unset = "UTC",
+        include_excluded: bool | Unset = False,
+    ) -> Response[HTTPValidationError | list[StatsProfileUse]]:
+        """Profiles
+
+         Per profile: zPods alive, deploys in 30 days with success and median time,
+        the measured footprint per zPod.
+
+        Args:
+            range_ (StatsRange | Unset):
+            bucket (None | StatsBucket | Unset):
+            tz (str | Unset): IANA timezone for bucket edges Default: 'UTC'.
+            include_excluded (bool | Unset): Count the zPods (and users)
+                zpodfactory_stats_exclude_prefixes leaves out Default: False.
+
+        Raises:
+            errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+            httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+        Returns:
+            Response[HTTPValidationError | list[StatsProfileUse]]
+        """
+
+        kwargs = self._get_kwargs(
+            range_=range_,
+            bucket=bucket,
+            tz=tz,
+            include_excluded=include_excluded,
+        )
+
+        response = self.client.get_httpx_client().request(
+            **kwargs,
+        )
+
+        return self._build_response(response=response)
+
+    def sync(
+        self,
+        *,
+        range_: StatsRange | Unset = UNSET,
+        bucket: None | StatsBucket | Unset = UNSET,
+        tz: str | Unset = "UTC",
+        include_excluded: bool | Unset = False,
+    ) -> HTTPValidationError | list[StatsProfileUse] | None:
+        """Profiles
+
+         Per profile: zPods alive, deploys in 30 days with success and median time,
+        the measured footprint per zPod.
+
+        Args:
+            range_ (StatsRange | Unset):
+            bucket (None | StatsBucket | Unset):
+            tz (str | Unset): IANA timezone for bucket edges Default: 'UTC'.
+            include_excluded (bool | Unset): Count the zPods (and users)
+                zpodfactory_stats_exclude_prefixes leaves out Default: False.
+
+        Raises:
+            errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+            httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+        Returns:
+            HTTPValidationError | list[StatsProfileUse]
+        """
+
+        return self.sync_detailed(
+            range_=range_,
+            bucket=bucket,
+            tz=tz,
+            include_excluded=include_excluded,
+        ).parsed
+
+    async def asyncio_detailed(
+        self,
+        *,
+        range_: StatsRange | Unset = UNSET,
+        bucket: None | StatsBucket | Unset = UNSET,
+        tz: str | Unset = "UTC",
+        include_excluded: bool | Unset = False,
+    ) -> Response[HTTPValidationError | list[StatsProfileUse]]:
+        """Profiles
+
+         Per profile: zPods alive, deploys in 30 days with success and median time,
+        the measured footprint per zPod.
+
+        Args:
+            range_ (StatsRange | Unset):
+            bucket (None | StatsBucket | Unset):
+            tz (str | Unset): IANA timezone for bucket edges Default: 'UTC'.
+            include_excluded (bool | Unset): Count the zPods (and users)
+                zpodfactory_stats_exclude_prefixes leaves out Default: False.
+
+        Raises:
+            errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+            httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+        Returns:
+            Response[HTTPValidationError | list[StatsProfileUse]]
+        """
+
+        kwargs = self._get_kwargs(
+            range_=range_,
+            bucket=bucket,
+            tz=tz,
+            include_excluded=include_excluded,
+        )
+
+        response = await self.client.get_async_httpx_client().request(**kwargs)
+
+        return self._build_response(response=response)
+
+    async def asyncio(
+        self,
+        *,
+        range_: StatsRange | Unset = UNSET,
+        bucket: None | StatsBucket | Unset = UNSET,
+        tz: str | Unset = "UTC",
+        include_excluded: bool | Unset = False,
+    ) -> HTTPValidationError | list[StatsProfileUse] | None:
+        """Profiles
+
+         Per profile: zPods alive, deploys in 30 days with success and median time,
+        the measured footprint per zPod.
+
+        Args:
+            range_ (StatsRange | Unset):
+            bucket (None | StatsBucket | Unset):
+            tz (str | Unset): IANA timezone for bucket edges Default: 'UTC'.
+            include_excluded (bool | Unset): Count the zPods (and users)
+                zpodfactory_stats_exclude_prefixes leaves out Default: False.
+
+        Raises:
+            errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
+            httpx.TimeoutException: If the request takes longer than Client.timeout.
+
+        Returns:
+            HTTPValidationError | list[StatsProfileUse]
+        """
+
+        return (
+            await self.asyncio_detailed(
+                range_=range_,
+                bucket=bucket,
+                tz=tz,
+                include_excluded=include_excluded,
+            )
+        ).parsed

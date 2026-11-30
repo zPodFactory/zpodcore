@@ -97,24 +97,30 @@ def _wait_for_zpod_terminal(client: ZpodClient, zpod):
     """Give a non-terminal zpod a short grace period to land on ACTIVE/DEPLOY_FAILED/
     DESTROY_FAILED, rather than either blocking for a full deploy timeout or
     treating it as safe to delete while it might still be mid-build."""
+    # By id: once a zPod is DELETED its name no longer resolves (404), and a zPod
+    # caught DELETING (a destroy from an interrupted run) gets there in the grace period.
+    settled = status.ZPOD_TERMINAL | {status.ZpodStatus.DELETED}
     current = zpod
     start = time.monotonic()
-    while current.status not in status.ZPOD_TERMINAL and time.monotonic() - start < SWEEP_ZPOD_GRACE_SECONDS:
+    while current.status not in settled and time.monotonic() - start < SWEEP_ZPOD_GRACE_SECONDS:
         time.sleep(SWEEP_ZPOD_POLL_INTERVAL_SECONDS)
-        current = client.zpods_get.sync(id=f"name={zpod.name}")
-    return current.status in status.ZPOD_TERMINAL
+        current = client.zpods_get.sync(id=f"id={zpod.id}")
+    return current.status in settled
 
 
 def _sweep_zpods(client: ZpodClient, zpods, removed: dict[str, list[str]], *, dry_run: bool, keep_failed: bool) -> None:
     terminal = [z for z in zpods if _wait_for_zpod_terminal(client, z)]
     terminal_names = {z.name for z in terminal}
     still_deploying = [z.name for z in zpods if z.name not in terminal_names]
+    # Re-fetch by id: _wait_for_zpod_terminal's grace-period loop only polls
+    # occasionally, so `z` may be stale by the time it returns "terminal". A zPod
+    # whose destroy finished meanwhile is gone: nothing to delete or keep.
+    current = [client.zpods_get.sync(id=f"id={z.id}") for z in terminal]
+    current = [z for z in current if z.status != status.ZpodStatus.DELETED]
+    terminal = current
 
     if keep_failed:
-        # Re-fetch: _wait_for_zpod_terminal's grace-period loop only polls
-        # occasionally, so `z` may be stale by the time it returns "terminal" -
         # need the real current status to sort ACTIVE from DEPLOY_FAILED/DESTROY_FAILED.
-        current = [client.zpods_get.sync(id=f"name={z.name}") for z in terminal]
         deletable = [z.name for z in current if z.status in status.ZPOD_TERMINAL_SUCCESS]
         kept_failed = [z.name for z in current if z.status in status.ZPOD_TERMINAL_FAILURE]
     else:

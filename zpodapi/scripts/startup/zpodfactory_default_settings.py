@@ -62,11 +62,10 @@ DEFAULT_SETTINGS = [
     {
         "name": "ff_endpoint_ova_staging",
         "description": (
-            "Stage L1 OVAs as templates and clone per deployment "
-            "(Experimental) - Faster & optimized flow when deploying many "
-            "zPods"
+            "Stage L1 OVAs as templates and clone per deployment - "
+            "Faster & optimized flow when deploying many zPods"
         ),
-        "value": "false",
+        "value": "true",
     },
     {
         "name": "ff_reuse_zpod_password",
@@ -103,5 +102,61 @@ DEFAULT_SETTINGS = [
             "everyone"
         ),
         "value": "15",
+    },
+    {
+        "name": "zpodfactory_events_keep_days",
+        "description": (
+            "Days to keep a zPod's activity log actions and operations "
+            "(0 keeps them forever)"
+        ),
+        "value": "0",
+    },
+    {
+        "name": "zpodfactory_events_keep_step_days",
+        "description": (
+            "Days to keep the per-step rows of a zPod's activity log; "
+            "duration statistics are rolled up first (0 keeps them forever)"
+        ),
+        "value": "180",
+    },
+    {
+        "name": "zpodfactory_zpod_old_days",
+        "description": (
+            "Raise an 'Old zPod' notice on the dashboard for a zPod live longer "
+            "than this many days (0: never)"
+        ),
+        "value": "0",
+    },
+    {
+        "name": "zpodfactory_stats_exclude_prefixes",
+        "description": (
+            "Comma-separated zPod and user name prefixes left out of the "
+            "instance statistics; e2e- (the default) leaves out the e2e "
+            "suite's test zPods (empty: count all)"
+        ),
+        "value": "e2e-",
+    },
+    {
+        "name": "ff_usage_collect",
+        "description": (
+            "Collect vSphere usage of every endpoint and zPod every 5 minutes "
+            "(usage_collect flow); the usage views stay empty while false"
+        ),
+        "value": "true",
+    },
+    {
+        "name": "zpodfactory_metrics_keep_5m_days",
+        "description": "Days to keep the 5-minute usage samples (0 keeps them forever)",
+        "value": "14",
+    },
+    {
+        "name": "zpodfactory_metrics_keep_1h_days",
+        "description": "Days to keep the hourly usage rollups (0 keeps them forever)",
+        "value": "180",
+    },
+    {
+        "name": "zpodfactory_metrics_keep_1d_days",
+        "description": "Days to keep the daily usage rollups (0 keeps them forever)",
+        "value": "1825",
     },
 ]

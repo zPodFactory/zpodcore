@@ -61,8 +61,11 @@ def disable(
     *,
     component_service: ComponentAnnotations.ComponentService,
     component: ComponentAnnotations.GetComponent,
+    force: bool = False,
 ):
-    return component_service.disable(component=component)
+    """Disable a component and delete its downloaded file. Refused (409) while a
+    profile names it or a zPod not DELETED holds it, unless force=true."""
+    return component_service.disable(component=component, force=force)
 
 
 @router.post(

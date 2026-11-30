@@ -6,6 +6,7 @@ terminal and the output has to stay readable in CI logs.
 """
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -16,10 +17,10 @@ def banner(title: str, description: str, **resources: str) -> None:
     """Printed at the start of a test: title, description, and the
     resources it's about to touch (zpod name, profile, role, ...).
     """
-    body = description
+    body = escape(description)
     if resources:
         body += "\n\n" + "\n".join(f"[dim]{k}:[/dim] {v}" for k, v in resources.items())
-    console.print(Panel(body, title=title, border_style="cyan"))
+    console.print(Panel(body, title=escape(title), border_style="cyan"))
 
 
 def result_table(results: list[dict]) -> None:
@@ -34,9 +35,9 @@ def result_table(results: list[dict]) -> None:
     for r in results:
         style = outcome_style.get(r["outcome"], "white")
         table.add_row(
-            r["name"],
+            escape(r["name"]),
             f"[{style}]{r['outcome']}[/{style}]",
             f"{r['duration']:.1f}s",
-            r.get("detail", ""),
+            escape(r.get("detail", "")),
         )
     console.print(table)

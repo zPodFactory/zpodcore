@@ -1,5 +1,6 @@
 from prefect import flow
 
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.zpod_component_add.zpod_component_add import (
     zpod_component_add,
 )
@@ -7,6 +8,10 @@ from zpodengine.zpod_component_add.zpod_component_add import (
 
 @flow(
     name="zpod_component_add",
+    on_failure=[flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_component_add(

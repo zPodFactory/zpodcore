@@ -49,6 +49,18 @@ class ZpodUpdate(SchemaBase):
     features: dict[str, Any] | None = Field(None, D.features)
 
 
+class ZpodFootprintView(SchemaBase):
+    zpod_id: int
+    vms: int
+    vms_on: int
+    vcpu: int  # powered-on VMs
+    vmem_mb: int  # powered-on VMs
+    mem_host_mb: int  # consumed on the host
+    mem_guest_mb: int = 0  # active in the guests
+    mem_reclaimed_mb: int = 0  # ballooned, swapped, compressed
+    updated_at: datetime | None
+
+
 class ZpodView(SchemaBase):
     id: int = Field(..., D.id)
     name: str = Field(..., D.name)

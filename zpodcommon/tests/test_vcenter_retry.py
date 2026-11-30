@@ -103,7 +103,22 @@ def test_replayed_destroy_filter_already_gone_is_ok():
         call(vc, "DestroyFilter")
 
 
+class Probe:
+    """socket.create_connection: raises each outcome in turn, then connects."""
+
+    def __init__(self, *outcomes):
+        self.outcomes = list(outcomes)
+        self.timeouts = []
+
+    def __call__(self, address, timeout):
+        self.timeouts.append(timeout)
+        if self.outcomes:
+            raise self.outcomes.pop(0)
+        return SimpleNamespace(close=lambda: None)
+
+
 def test_connect_retries_then_raises_connection_error(monkeypatch):
+    monkeypatch.setattr(vmware.socket, "create_connection", Probe())
     attempts = []
 
     def smart_connect(**_):
@@ -112,5 +127,62 @@ def test_connect_retries_then_raises_connection_error(monkeypatch):
 
     monkeypatch.setattr(vmware.connect, "SmartConnect", smart_connect)
     with pytest.raises(ConnectionError, match="Unable to connect to host"):
+        vmware.vCenter(host="vcsa.example.com", user="user", pwd="pwd")
+    assert len(attempts) == vmware.VCENTER_RETRIES + 1
+
+
+def test_unreachable_vcenter_gives_up_after_three_bounded_attempts(monkeypatch):
+    probe = Probe(*[TimeoutError("timed out")] * 5)
+    monkeypatch.setattr(vmware.socket, "create_connection", probe)
+    monkeypatch.setattr(vmware.connect, "SmartConnect", lambda **_: pytest.fail())
+    monkeypatch.setattr(vmware.time, "sleep", lambda _: pytest.fail("no backoff"))
+    with pytest.raises(
+        ConnectionError,
+        match=r"Unable to connect to host: vcsa.example.com \(3 attempts, 10 s timeout each\)",
+    ):
+        vmware.vCenter(host="vcsa.example.com", user="user", pwd="pwd")
+    assert probe.timeouts == [vmware.VCENTER_CONNECT_TIMEOUT] * 3
+
+
+def test_reachable_after_a_timeout_connects(monkeypatch):
+    monkeypatch.setattr(
+        vmware.socket, "create_connection", Probe(TimeoutError("timed out"))
+    )
+    si = SimpleNamespace(_stub=FakeStub([]))
+    monkeypatch.setattr(vmware.connect, "SmartConnect", lambda **_: si)
+    monkeypatch.setattr(vmware.atexit, "register", lambda *a: None)
+    assert vmware.vCenter(host="vcsa.example.com", user="u", pwd="p").si is si
+
+
+def test_invalid_login_raises_at_once(monkeypatch):
+    monkeypatch.setattr(vmware.socket, "create_connection", Probe())
+    attempts = []
+
+    def smart_connect(**_):
+        attempts.append(1)
+        raise vim.fault.InvalidLogin()
+
+    monkeypatch.setattr(vmware.connect, "SmartConnect", smart_connect)
+    with pytest.raises(ConnectionError, match="Invalid username or password"):
+        vmware.vCenter(host="vcsa.example.com", user="user", pwd="pwd")
+    assert attempts == [1]
+
+
+def test_refused_keeps_the_backoff(monkeypatch):
+    monkeypatch.setattr(
+        vmware.socket,
+        "create_connection",
+        Probe(*[ConnectionRefusedError()] * (vmware.VCENTER_RETRIES + 1)),
+    )
+    attempts = []
+
+    def smart_connect(**_):
+        attempts.append(1)
+        raise ConnectionRefusedError()
+
+    monkeypatch.setattr(vmware.connect, "SmartConnect", smart_connect)
+    with pytest.raises(
+        ConnectionError, match=r"Unable to connect to host: vcsa.example.com\.$"
+    ):
         vmware.vCenter(host="vcsa.example.com", user="user", pwd="pwd")
     assert len(attempts) == vmware.VCENTER_RETRIES + 1

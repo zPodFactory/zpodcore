@@ -11,6 +11,16 @@ logger = logging.getLogger(__name__)
 ACTIVE_STATE_TYPES = ["SCHEDULED", "PENDING", "RUNNING", "PAUSED", "CANCELLING"]
 
 
+def zpod_flow_tags(zpod) -> list[str]:
+    """Prefect tags for a run working on a zPod. Prefect filters and groups runs by
+    tag, not by parameter, and run names repeat when a zPod name is reused."""
+    return [
+        f"zpod:{zpod.id}",
+        f"profile:{zpod.profile}",
+        f"endpoint:{zpod.endpoint_id}",
+    ]
+
+
 class ZpodEngineBase:
     def _check_status(self, response) -> None:
         try:
@@ -37,6 +47,7 @@ def _flow_run_summary(run: dict) -> dict:
         "state": state.get("type"),
         "message": state.get("message"),
         "parameters": run.get("parameters") or {},
+        "tags": run.get("tags") or [],
         "start_time": run.get("start_time"),
         "end_time": run.get("end_time"),
     }
@@ -75,6 +86,7 @@ class ZpodEngineClientAsync(ZpodEngineBase):
         deployment_id,
         *,
         run_name=None,
+        tags=None,
         **parameters,
     ):
         response = await self.aclient.post(
@@ -83,6 +95,7 @@ class ZpodEngineClientAsync(ZpodEngineBase):
                 "name": run_name,
                 "state": {"type": "SCHEDULED"},
                 "parameters": parameters,
+                "tags": tags or [],
             },
         )
         return self._json(response)
@@ -99,6 +112,7 @@ class ZpodEngineClientAsync(ZpodEngineBase):
         deployment_name,
         *,
         run_name=None,
+        tags=None,
         **parameters,
     ):
         deployment_id = await self.get_deployment_id(
@@ -108,6 +122,7 @@ class ZpodEngineClientAsync(ZpodEngineBase):
         return await self.create_flow_run(
             deployment_id=deployment_id,
             run_name=run_name,
+            tags=tags,
             **parameters,
         )
 
@@ -145,6 +160,7 @@ class ZpodEngineClient(ZpodEngineBase):
         deployment_id,
         *,
         run_name=None,
+        tags=None,
         **parameters,
     ):
         response = self.client.post(
@@ -153,6 +169,7 @@ class ZpodEngineClient(ZpodEngineBase):
                 "name": run_name,
                 "state": {"type": "SCHEDULED"},
                 "parameters": parameters,
+                "tags": tags or [],
             },
         )
         return self._json(response)
@@ -183,6 +200,141 @@ class ZpodEngineClient(ZpodEngineBase):
             if (run.get("parameters") or {}).get("zpod_id") == zpod_id
         ]
 
+    def flow_run_states(
+        self, flow_name: str, *, after=None, state_types=None, page: int = 200
+    ) -> list[tuple[str, str]]:
+        """(start_time, state type) of every run of ``flow_name`` that started after
+        ``after`` (a datetime, None for all), oldest first, filtered to
+        ``state_types``. Paged, since a year of deploys is a few hundred runs."""
+        flow_runs: dict = {"start_time": {"is_null_": False}}
+        if after is not None:
+            flow_runs["start_time"] = {"after_": after.isoformat()}
+        if state_types:
+            flow_runs["state"] = {"type": {"any_": list(state_types)}}
+        out: list[tuple[str, str]] = []
+        offset = 0
+        while True:
+            response = self.client.post(
+                url="/flow_runs/filter",
+                json={
+                    "flows": {"name": {"any_": [flow_name]}},
+                    "flow_runs": flow_runs,
+                    "sort": "START_TIME_ASC",
+                    "limit": page,
+                    "offset": offset,
+                },
+            )
+            runs = self._json(response)
+            out += [(r["start_time"], (r.get("state") or {}).get("type")) for r in runs]
+            if len(runs) < page:
+                return out
+            offset += page
+
+    def flow_runs_of(self, flow_names, *, page: int = 200) -> list[dict]:
+        """Every finished top-level run of these flows, oldest first (paged)."""
+        out, offset = [], 0
+        while True:
+            response = self.client.post(
+                url="/flow_runs/filter",
+                json={
+                    "flows": {"name": {"any_": list(flow_names)}},
+                    "flow_runs": {
+                        "parent_task_run_id": {"is_null_": True},
+                        "state": {
+                            "type": {
+                                "any_": ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]
+                            }
+                        },
+                    },
+                    "sort": "START_TIME_ASC",
+                    "limit": page,
+                    "offset": offset,
+                },
+            )
+            runs = self._json(response)
+            out += runs
+            if len(runs) < page:
+                return out
+            offset += page
+
+    def task_runs_of(self, flow_run_id) -> list[dict]:
+        response = self.client.post(
+            url="/task_runs/filter",
+            json={
+                "flow_runs": {"id": {"any_": [str(flow_run_id)]}},
+                "sort": "EXPECTED_START_TIME_ASC",
+                "limit": 200,
+            },
+        )
+        return self._json(response)
+
+    def flow_names(self) -> dict[str, str]:
+        """flow id -> flow name."""
+        response = self.client.post(url="/flows/filter", json={"limit": 200})
+        return {f["id"]: f["name"] for f in self._json(response)}
+
+    def runs_between(
+        self, *, after=None, state_types=None, flows=None, page: int = 200
+    ) -> list[dict]:
+        """Top-level runs of every flow started after ``after`` (oldest first), as
+        summaries with their flow id, start and end."""
+        flow_runs: dict = {"parent_task_run_id": {"is_null_": True}}
+        if after is not None:
+            flow_runs["start_time"] = {"after_": after.isoformat()}
+        if state_types:
+            flow_runs["state"] = {"type": {"any_": list(state_types)}}
+        out, offset = [], 0
+        while True:
+            body = {
+                "flow_runs": flow_runs,
+                "sort": "START_TIME_ASC",
+                "limit": page,
+                "offset": offset,
+            }
+            if flows:
+                body["flows"] = {"name": {"any_": list(flows)}}
+            response = self.client.post(url="/flow_runs/filter", json=body)
+            runs = self._json(response)
+            out += [
+                _flow_run_summary(r)
+                | {
+                    "flow_id": r.get("flow_id"),
+                    "start_time": r.get("start_time"),
+                    "end_time": r.get("end_time"),
+                    "expected_start_time": r.get("expected_start_time"),
+                }
+                for r in runs
+            ]
+            if len(runs) < page:
+                return out
+            offset += page
+
+    def add_flow_run_tag(self, flow_run_id, tag: str) -> bool:
+        """Add a tag to a run, finished ones included. Prefect's PATCH replaces the
+        whole list, so the run's tags are read first. False: no such run."""
+        response = self.client.get(url=f"/flow_runs/{flow_run_id}")
+        if response.status_code == 404:
+            return False
+        tags = self._json(response).get("tags") or []
+        if tag not in tags:
+            self._check_status(
+                self.client.patch(
+                    url=f"/flow_runs/{flow_run_id}", json={"tags": [*tags, tag]}
+                )
+            )
+        return True
+
+    def workers(self, pool: str) -> list[dict]:
+        response = self.client.post(url=f"/work_pools/{pool}/workers/filter", json={})
+        if response.status_code == 404:
+            return []
+        return self._json(response)
+
+    def delete_flow_run(self, flow_run_id) -> None:
+        response = self.client.delete(url=f"/flow_runs/{flow_run_id}")
+        if response.status_code != 404:
+            self._check_status(response)
+
     def cancel_flow_run(self, flow_run_id, *, message=None, force=False) -> dict:
         """Ask Prefect to cancel a run: the worker kills a pending one, the runner
         in its container a running one. ``force`` writes CANCELLED outright,
@@ -205,6 +357,7 @@ class ZpodEngineClient(ZpodEngineBase):
         deployment_name="default",
         *,
         run_name=None,
+        tags=None,
         **parameters,
     ):
         deployment_id = self.get_deployment_id(
@@ -214,6 +367,7 @@ class ZpodEngineClient(ZpodEngineBase):
         return self.create_flow_run(
             deployment_id=deployment_id,
             run_name=run_name,
+            tags=tags,
             **parameters,
         )
 

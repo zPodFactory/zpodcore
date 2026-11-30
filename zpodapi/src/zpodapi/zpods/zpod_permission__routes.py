@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.route_logger import RouteLogger
 from zpodapi.users.user__schemas import UserView
 from zpodcommon.enums import ZpodPermission
@@ -74,11 +75,20 @@ def permissions_users_add(
         user_id=permission_user_in.user_id,
         username=permission_user_in.username,
     )
-    return zpod_permission_service.user_add(
+    activity.action(
+        zpod_permission_service,
+        zpod,
+        "permission.user.add",
+        f"User {user.username} granted {permission.value}",
+        target=("user", user.username),
+    )
+    result = zpod_permission_service.user_add(
         zpod=zpod,
         permission=permission,
         user=user,
     )
+    zpod_permission_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -98,11 +108,20 @@ def permissions_users_remove(
         user_id=permission_user_in.user_id,
         username=permission_user_in.username,
     )
-    return zpod_permission_service.user_remove(
+    activity.action(
+        zpod_permission_service,
+        zpod,
+        "permission.user.remove",
+        f"User {user.username} no longer {permission.value}",
+        target=("user", user.username),
+    )
+    result = zpod_permission_service.user_remove(
         zpod=zpod,
         permission=permission,
         user=user,
     )
+    zpod_permission_service.session.commit()
+    return result
 
 
 @router.post(
@@ -123,11 +142,20 @@ def permissions_groups_add(
         group_id=permission_group_in.group_id,
         groupname=permission_group_in.groupname,
     )
-    return zpod_permission_service.group_add(
+    activity.action(
+        zpod_permission_service,
+        zpod,
+        "permission.group.add",
+        f"Group {group.name} granted {permission.value}",
+        target=("group", group.name),
+    )
+    result = zpod_permission_service.group_add(
         zpod=zpod,
         permission=permission,
         group=group,
     )
+    zpod_permission_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -147,8 +175,17 @@ def permissions_groups_remove(
         group_id=permission_group_in.group_id,
         groupname=permission_group_in.groupname,
     )
-    return zpod_permission_service.group_remove(
+    activity.action(
+        zpod_permission_service,
+        zpod,
+        "permission.group.remove",
+        f"Group {group.name} no longer {permission.value}",
+        target=("group", group.name),
+    )
+    result = zpod_permission_service.group_remove(
         zpod=zpod,
         permission=permission,
         group=group,
     )
+    zpod_permission_service.session.commit()
+    return result

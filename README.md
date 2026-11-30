@@ -111,6 +111,23 @@ PyPI. `tools/README.md` has the details, what stops a release, and the PyPI setu
 `just zpod-release-check` runs the between-releases rules locally; CI runs them on every
 push.
 
+### Upgrading from 0.9.x
+
+Check out the release first, then update: the recipe that runs is the checked-out one, and
+0.9.x's has none of the steps below.
+
+```bash
+git fetch origin tag v0.99.0 --no-tags && git checkout tags/v0.99.0
+just zpod-update 0.99.0
+```
+
+It stops if zPod deploys or destroys are running (`force` updates anyway), dumps the
+database, migrates and prints how to come back to 0.9.x, data included. When Prefect isn't
+reachable it can't check, so make sure no deploy is running first. Once per appliance,
+install the host status reporter:
+`sudo zsh appliance/bootstrap/zpodfactory-stack.sh --host-status`. From 0.99 on,
+`just zpod-update X.Y.Z` alone is enough.
+
 ### Upgrading from 0.7.x to 0.8.x
 
 0.8.0 is the first release after two years. The upgrade is automatic where it can be;

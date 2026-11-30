@@ -45,7 +45,7 @@ def facts(version: str) -> str:
     mm = ".".join(version.split(".")[:2])
     rows = [
         "| | |", "|---|---|",
-        f"| Stack | `just zpod-update {version}` — coming from 0.7.x, read **Upgrading** in README.md first |",
+        f"| Stack | `just zpod-update {version}` — dumps the database, migrates and prints the way back; from 0.9.x or 0.7.x, read **Upgrading** in README.md first |",
         f"| zcli | `uv tool install zpodcli=={version}` — https://pypi.org/project/zpodcli/{version}/ |",
         f"| zpodsdk | `uv add zpodsdk=={version}` — https://pypi.org/project/zpodsdk/{version}/ |",
     ]

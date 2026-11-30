@@ -88,25 +88,36 @@ class EndpointService(ServiceBase):
     ):
         stmt = select(select_fields).select_from(M.Endpoint)
         if not self.is_superadmin:
-            stmt = (
-                stmt.join(M.EndpointPermission)
-                .outerjoin(M.EndpointPermissionUserLink)
-                .outerjoin(M.EndpointPermissionGroupLink)
-                .outerjoin(M.PermissionGroup)
-                .outerjoin(M.PermissionGroupUserLink)
-                .where(
-                    or_(
-                        M.EndpointPermissionUserLink.user_id == self.current_user.id,
-                        M.PermissionGroupUserLink.user_id == self.current_user.id,
-                    )
-                )
-            )
+            if select_fields is M.Endpoint:
+                # by id: a user reaching an endpoint several ways (directly and
+                # through groups) would get one row per way from the join
+                reach = self._reachable(select(M.Endpoint.id).select_from(M.Endpoint))
+                stmt = stmt.where(M.Endpoint.id.in_(reach))
+            else:  # permission rows: only the ones granted to the user
+                stmt = self._reachable(stmt)
 
         if where:
             stmt = stmt.where(*where)
         if order_by:
             stmt = stmt.order_by(order_by)
         return self.session.exec(stmt)
+
+    def _reachable(self, stmt):
+        """``stmt`` joined to the endpoint permissions the current user holds,
+        directly or through a group."""
+        return (
+            stmt.join(M.EndpointPermission)
+            .outerjoin(M.EndpointPermissionUserLink)
+            .outerjoin(M.EndpointPermissionGroupLink)
+            .outerjoin(M.PermissionGroup)
+            .outerjoin(M.PermissionGroupUserLink)
+            .where(
+                or_(
+                    M.EndpointPermissionUserLink.user_id == self.current_user.id,
+                    M.PermissionGroupUserLink.user_id == self.current_user.id,
+                )
+            )
+        )
 
     def get_user_endpoint_permissions(self, endpoint_id: int) -> set[str]:
         permissions = self.get_endpoint_records(

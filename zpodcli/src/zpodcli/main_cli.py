@@ -13,6 +13,7 @@ from zpodcli.cmd import (
     permission_group_cli,
     profile_cli,
     setting_cli,
+    stats_cli,
     user_cli,
     zpod_cli,
 )
@@ -74,6 +75,7 @@ def launch():
     child_typer(library_cli.app, name="library")
     child_typer(profile_cli.app, name="profile")
     child_typer(setting_cli.app, name="setting")
+    app.command(name="stats")(stats_cli.stats)
     child_typer(user_cli.app, name="user")
     child_typer(zpod_cli.app, name="zpod")
 

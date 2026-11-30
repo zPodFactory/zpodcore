@@ -341,10 +341,194 @@ class ZpodClient:
 
     @property
     @cache  # noqa: B019
+    def settings_known(self):
+        from zpodsdk.api.settings import settings_known
+
+        return settings_known.SettingsKnown(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def settings_retention(self):
+        from zpodsdk.api.settings import settings_retention
+
+        return settings_retention.SettingsRetention(self._client)
+
+    @property
+    @cache  # noqa: B019
     def settings_update(self):
         from zpodsdk.api.settings import settings_update
 
         return settings_update.SettingsUpdate(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_about(self):
+        from zpodsdk.api.stats import stats_about
+
+        return stats_about.StatsAbout(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_access(self):
+        from zpodsdk.api.stats import stats_access
+
+        return stats_access.StatsAccess(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_attention(self):
+        from zpodsdk.api.stats import stats_attention
+
+        return stats_attention.StatsAttention(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_endpoint_hosts(self):
+        from zpodsdk.api.stats import stats_endpoint_hosts
+
+        return stats_endpoint_hosts.StatsEndpointHosts(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_endpoint_hosts_history(self):
+        from zpodsdk.api.stats import stats_endpoint_hosts_history
+
+        return stats_endpoint_hosts_history.StatsEndpointHostsHistory(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_endpoint_live(self):
+        from zpodsdk.api.stats import stats_endpoint_live
+
+        return stats_endpoint_live.StatsEndpointLive(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_endpoint_series(self):
+        from zpodsdk.api.stats import stats_endpoint_series
+
+        return stats_endpoint_series.StatsEndpointSeries(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_endpoints_summary(self):
+        from zpodsdk.api.stats import stats_endpoints_summary
+
+        return stats_endpoints_summary.StatsEndpointsSummary(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_engine(self):
+        from zpodsdk.api.stats import stats_engine
+
+        return stats_engine.StatsEngine(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_engine_components(self):
+        from zpodsdk.api.stats import stats_engine_components
+
+        return stats_engine_components.StatsEngineComponents(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_engine_failure_dismiss(self):
+        from zpodsdk.api.stats import stats_engine_failure_dismiss
+
+        return stats_engine_failure_dismiss.StatsEngineFailureDismiss(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_engine_failures_dismiss_all(self):
+        from zpodsdk.api.stats import stats_engine_failures_dismiss_all
+
+        return stats_engine_failures_dismiss_all.StatsEngineFailuresDismissAll(
+            self._client
+        )
+
+    @property
+    @cache  # noqa: B019
+    def stats_engine_live(self):
+        from zpodsdk.api.stats import stats_engine_live
+
+        return stats_engine_live.StatsEngineLive(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_host(self):
+        from zpodsdk.api.stats import stats_host
+
+        return stats_host.StatsHost(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_host_history(self):
+        from zpodsdk.api.stats import stats_host_history
+
+        return stats_host_history.StatsHostHistory(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_libraries(self):
+        from zpodsdk.api.stats import stats_libraries
+
+        return stats_libraries.StatsLibraries(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_library(self):
+        from zpodsdk.api.stats import stats_library
+
+        return stats_library.StatsLibrary(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_library_storage(self):
+        from zpodsdk.api.stats import stats_library_storage
+
+        return stats_library_storage.StatsLibraryStorage(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_overview(self):
+        from zpodsdk.api.stats import stats_overview
+
+        return stats_overview.StatsOverview(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_profiles(self):
+        from zpodsdk.api.stats import stats_profiles
+
+        return stats_profiles.StatsProfiles(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_users(self):
+        from zpodsdk.api.stats import stats_users
+
+        return stats_users.StatsUsers(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_users_activity(self):
+        from zpodsdk.api.stats import stats_users_activity
+
+        return stats_users_activity.StatsUsersActivity(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_zpods(self):
+        from zpodsdk.api.stats import stats_zpods
+
+        return stats_zpods.StatsZpods(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def stats_zpods_usage(self):
+        from zpodsdk.api.stats import stats_zpods_usage
+
+        return stats_zpods_usage.StatsZpodsUsage(self._client)
 
     @property
     @cache  # noqa: B019
@@ -527,6 +711,34 @@ class ZpodClient:
         from zpodsdk.api.zpods import zpods_dns_update
 
         return zpods_dns_update.ZpodsDnsUpdate(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_event_get(self):
+        from zpodsdk.api.zpods import zpods_event_get
+
+        return zpods_event_get.ZpodsEventGet(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_events_get_all(self):
+        from zpodsdk.api.zpods import zpods_events_get_all
+
+        return zpods_events_get_all.ZpodsEventsGetAll(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_events_log(self):
+        from zpodsdk.api.zpods import zpods_events_log
+
+        return zpods_events_log.ZpodsEventsLog(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_footprint(self):
+        from zpodsdk.api.zpods import zpods_footprint
+
+        return zpods_footprint.ZpodsFootprint(self._client)
 
     @property
     @cache  # noqa: B019
@@ -774,3 +986,17 @@ class ZpodClient:
         from zpodsdk.api.zpods import zpods_update
 
         return zpods_update.ZpodsUpdate(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_usage_get(self):
+        from zpodsdk.api.zpods import zpods_usage_get
+
+        return zpods_usage_get.ZpodsUsageGet(self._client)
+
+    @property
+    @cache  # noqa: B019
+    def zpods_usage_history(self):
+        from zpodsdk.api.zpods import zpods_usage_history
+
+        return zpods_usage_history.ZpodsUsageHistory(self._client)

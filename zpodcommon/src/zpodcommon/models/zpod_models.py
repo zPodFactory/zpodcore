@@ -1,3 +1,4 @@
+from datetime import datetime
 from ipaddress import IPv4Network
 from typing import TYPE_CHECKING, Any
 
@@ -67,6 +68,11 @@ class Zpod(CommonDatesMixin, ModelBase, table=True):
     features: dict[str, Any] = Field(
         default={},
         sa_column=Column(JSON, nullable=False, index=False),
+    )
+    # Set when a destroy finishes (status DELETED), through set_zpod_status.
+    deletion_date: datetime | None = Field(
+        default=None,
+        nullable=True,
     )
 
     components: list["ZpodComponent"] = Relationship(
@@ -161,6 +167,15 @@ class ZpodComponent(CommonDatesMixin, ModelBase, table=True):
         default=...,
         nullable=True,
     )
+    # Sizing read back from the VM after its deploy (None for one deployed inside
+    # another VM, like a vcsa on a nested ESXi): allocation without vCenter.
+    vcpu: int | None = Field(default=None, nullable=True)
+    vmem: int | None = Field(default=None, nullable=True)  # GB
+    vnics: int | None = Field(default=None, nullable=True)
+    vdisks: list[int] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )  # GB
+    vm_moref: str | None = Field(default=None, nullable=True)
 
     @property
     def password(self) -> str | None:

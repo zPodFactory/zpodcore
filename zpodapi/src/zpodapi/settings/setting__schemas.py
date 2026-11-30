@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, StringConstraints, ValidationInfo
@@ -11,6 +12,7 @@ from zpodapi.lib.schema_base import Field, SchemaBase
 SENSITIVE_SETTINGS = frozenset(
     {
         "zpodfactory_broadcom_download_token",
+        "ff_unique_zpod_password",
     }
 )
 
@@ -51,3 +53,20 @@ class SettingView(SchemaBase):
     name: str = Field(..., D.name)
     description: str = Field(..., D.description)
     value: Annotated[str, AfterValidator(hide_sensitive)] = Field(..., D.value)
+
+
+class KnownSettingView(SchemaBase):
+    name: str
+    type: str  # bool | days | int | percent | text | ssh_key | cidr | csv | level | secret
+    default: str | None
+    used_by: str
+
+
+class RetentionView(SchemaBase):
+    name: str
+    tables: str
+    rows: int
+    oldest: datetime | None
+    size_bytes: int
+    days: int | None  # the value asked about
+    drops: int | None  # rows that value would delete

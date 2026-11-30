@@ -40,6 +40,18 @@ KEEP_ACTIVE_COMPONENT_UIDS = (ZPOD_ADDABLE_COMPONENT_UID, *PROXMOX_COMPONENT_UID
 # of test order.
 DISABLE_TEST_UID = "proxmox-bs-4.1.2"
 
+def force_disable(e2e_config, uid: str) -> httpx.Response:
+    """Disable a component even though a profile names it (these tests disable
+    on purpose, to re-test a download). Over HTTP: force=true is newer than the
+    PyPI zcli the suite installs."""
+    return httpx.put(
+        f"{e2e_config.api_base_url.rstrip('/')}/components/uid={uid}/disable",
+        params={"force": True},
+        headers={"access_token": e2e_config.superadmin_token},
+        timeout=60,
+    )
+
+
 
 def _kick_stale_upload_sync(e2e_config, filename: str, file_size: int) -> None:
     """Work around a real product edge case (zpodapi component__services.py
@@ -208,7 +220,7 @@ def _broadcom_token_is_set(e2e_config) -> bool:
 
 
 @pytest.fixture(scope="module")
-def broadcom_test_component(zcli_as, superadmin_client, poll_library_component_download):
+def broadcom_test_component(zcli_as, superadmin_client, poll_library_component_download, e2e_config):
     """BROADCOM_TEST_UID as found before the token tests, and back in that state (ACTIVE or not) after them."""
     component = _find_component(superadmin_client, exact_uid=BROADCOM_TEST_UID)
     if not component:
@@ -227,7 +239,7 @@ def broadcom_test_component(zcli_as, superadmin_client, poll_library_component_d
             f"(download_status={restored.download_status}) - run `zcli component enable {BROADCOM_TEST_UID}`"
         )
     else:
-        runner("component", "disable", BROADCOM_TEST_UID, check=False)
+        force_disable(e2e_config, BROADCOM_TEST_UID)
 
 
 @pytest.mark.destructive
@@ -253,8 +265,8 @@ def test_enable_broadcom_component_without_token_fails_authentication(
     component = _find_component(superadmin_client, exact_uid=BROADCOM_TEST_UID)
     runner = zcli_as("superadmin")
     if component.status == status.COMPONENT_STATUS_ACTIVE:
-        result = runner("component", "disable", component.component_uid)
-        assert result.returncode == 0, f"component disable failed:\n{result.stderr}"
+        r = force_disable(e2e_config, component.component_uid)
+        assert r.status_code == 201, f"component disable failed: {r.status_code} {r.text}"
 
     _set_broadcom_token(e2e_config, "")
     try:
@@ -295,8 +307,8 @@ def test_broadcom_component_downloads_with_token(
     component = _find_component(superadmin_client, exact_uid=BROADCOM_TEST_UID)
     runner = zcli_as("superadmin")
     if component.status == status.COMPONENT_STATUS_ACTIVE:
-        result = runner("component", "disable", component.component_uid)
-        assert result.returncode == 0, f"component disable failed:\n{result.stderr}"
+        r = force_disable(e2e_config, component.component_uid)
+        assert r.status_code == 201, f"component disable failed: {r.status_code} {r.text}"
 
     result = runner("component", "enable", component.component_uid)
     assert result.returncode == 0, f"component enable failed:\n{result.stderr}"
@@ -333,8 +345,16 @@ def test_disable_component_removes_on_disk_directory(zcli_as, superadmin_client,
 
     component_dir = Path(e2e_config.products_path) / active.component_name / active.component_version
 
-    result = runner("component", "disable", component.component_uid)
-    assert result.returncode == 0, f"component disable failed:\n{result.stderr}"
+    # a profile names it: refused without force, the file untouched
+    refused = httpx.put(
+        f"{e2e_config.api_base_url.rstrip('/')}/components/uid={component.component_uid}/disable",
+        headers={"access_token": e2e_config.superadmin_token},
+        timeout=60,
+    )
+    if refused.status_code == 409:
+        assert component_dir.exists(), f"{component_dir} was removed by a refused disable"
+    r = force_disable(e2e_config, component.component_uid)
+    assert r.status_code == 201, f"component disable failed: {r.status_code} {r.text}"
     assert not component_dir.exists(), f"expected {component_dir} to be removed after disable, but it still exists"
 
     result = runner("component", "enable", component.component_uid)
@@ -355,3 +375,18 @@ def test_component_enable_disable_idempotency(zcli_as, superadmin_client):
     runner = zcli_as("superadmin")
     result = runner("component", "disable", inactive.component_uid, check=False)
     assert result.returncode == 0, f"disabling an already-inactive component should be a no-op, not fail:\n{result.stderr}"
+
+
+def test_component_views_carry_the_product_page_and_placement(e2e_config):
+    """Every component carries component_url and component_isnested from its library JSON; zcore deploys on the endpoint."""
+    zcore_uid = e2e_config.zcore_component_uid
+    resp = httpx.get(f"{e2e_config.api_base_url.rstrip('/')}/components", headers={"access_token": e2e_config.superadmin_token}, timeout=60)
+    assert resp.status_code == 200, resp.text
+    comps = resp.json()
+    for c in comps:
+        assert "component_url" in c and "component_isnested" in c, f"{c['component_uid']} lacks the new fields"
+        assert c["component_isnested"] in (True, False, None), c
+        assert c["component_url"] is None or c["component_url"].startswith(("http://", "https://")), c
+    [zcore] = [c for c in comps if c["component_uid"] == zcore_uid]
+    assert zcore["component_isnested"] is False, f"{zcore_uid} should deploy on the endpoint: {zcore}"
+    assert any(c["component_isnested"] for c in comps), "no nested component at all: is the library JSON read?"

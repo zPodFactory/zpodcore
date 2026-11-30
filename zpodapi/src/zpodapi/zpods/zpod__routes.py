@@ -1,10 +1,11 @@
 from fastapi import APIRouter, HTTPException, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.global_dependencies import GlobalAnnotations
 from zpodapi.lib.route_logger import RouteLogger
 
 from .zpod__dependencies import ZpodAnnotations, ZpodDepends
-from .zpod__schemas import ZpodCreate, ZpodUpdate, ZpodView
+from .zpod__schemas import ZpodCreate, ZpodFootprintView, ZpodUpdate, ZpodView
 
 router = APIRouter(
     prefix="/zpods",
@@ -23,6 +24,17 @@ def get_all(
     zpod_service: ZpodAnnotations.ZpodService,
 ):
     return zpod_service.get_all()
+
+
+@router.get("/footprint", response_model=list[ZpodFootprintView])
+def footprint(
+    *,
+    zpod_service: ZpodAnnotations.ZpodService,
+):
+    """What each visible zPod's VMs hold now, from the last usage collect: vCPU and
+    memory of the powered-on VMs, memory consumed on the host. zPods without
+    collected VMs are left out."""
+    return zpod_service.footprint()
 
 
 @router.get(
@@ -79,10 +91,20 @@ def update(
     zpod: ZpodAnnotations.GetZpod,
     zpod_in: ZpodUpdate,
 ):
-    return zpod_service.crud.update(
+    activity.action(
+        zpod_service,
+        zpod,
+        "zpod.update",
+        f"zPod {zpod.name} updated: {', '.join(zpod_in.model_dump(exclude_unset=True)) or 'nothing'}",
+        target=("zpod", zpod.name),
+        details=zpod_in,
+    )
+    result = zpod_service.crud.update(
         item=zpod,
         item_in=zpod_in,
     )
+    zpod_service.session.commit()
+    return result
 
 
 @router.delete(

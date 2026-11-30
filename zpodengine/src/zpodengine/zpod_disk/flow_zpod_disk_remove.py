@@ -6,6 +6,7 @@ from prefect import flow, task
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodDiskStatus
 from zpodengine.lib import database
+from zpodengine.lib.event_hooks import flow_hook
 from zpodengine.lib.options import task_options_setup
 from zpodengine.zpod_disk.common import by_serial, load, zb_json, zbox, zcore_vm
 
@@ -66,7 +67,10 @@ def flow_failed(flow, flow_run, state):
 @flow(
     name="zpod_disk_remove",
     flow_run_name="remove disk {zpod_name}/{device} by {requested_by}",
-    on_failure=[flow_failed],
+    on_failure=[flow_failed, flow_hook],
+    on_completion=[flow_hook],
+    on_cancellation=[flow_hook],
+    on_crashed=[flow_hook],
     log_prints=True,
 )
 def flow_zpod_disk_remove(

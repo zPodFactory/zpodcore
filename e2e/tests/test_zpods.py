@@ -5,12 +5,13 @@ Edit this if your library has no simple https-sourced component available:
 
 import time
 
+import httpx
 import pytest
 
 from e2e import status
 from e2e.insight import Beat, Insight
 from e2e.polling import poll_until
-from e2e.prefect_diag import TERMINAL_STATE_TYPES
+from e2e.prefect_diag import TERMINAL_STATE_TYPES, assert_run_tagged
 from e2e.profiles import profile_body
 
 # zbox-13.7.1 only - never zcore-*: zcore is the mandatory core component
@@ -60,7 +61,8 @@ INSIGHTS = {
 
 @pytest.mark.smoke
 def test_create_minimal_zcore_zpod_smoke(
-    zcli_as, namer, zcore_profile, endpoint, superadmin_client, e2e_config, wait_dns_resolves, wait_dns_nxdomain, poll_zpod_deleted
+    zcli_as, namer, zcore_profile, endpoint, superadmin_client, e2e_config, wait_dns_resolves, wait_dns_nxdomain, poll_zpod_deleted,
+    prefect_diag,
 ):
     """Deploy a single minimal zcore zpod, verify it, then delete it - the suite's fastest end-to-end sanity check."""
     runner = zcli_as("superadmin")
@@ -96,9 +98,15 @@ def test_create_minimal_zcore_zpod_smoke(
 
     result = runner("zpod", "destroy", zpod_name)
     assert result.returncode == 0, f"zpod destroy failed:\n{result.stderr}"
-    poll_zpod_deleted(superadmin_client, f"name={zpod_name}")
+    poll_zpod_deleted(superadmin_client, f"id={zpod.id}")
 
     wait_dns_nxdomain(primary.fqdn)
+
+    # Prefect groups and filters runs by tag: both runs carry the zPod's tags.
+    assert_run_tagged(prefect_diag, zpod, f"Deploy {zpod_name}")
+    assert_run_tagged(prefect_diag, zpod, f"Destroy {zpod_name}")
+    deleted = superadmin_client.zpods_get.sync(id=f"id={zpod.id}")
+    assert deleted.status == "DELETED", f"expected DELETED, got {deleted.status}"
 
 
 def test_create_zpod_invalid_profile_name_fails_cleanly(zcli_as, namer, endpoint):
@@ -157,7 +165,7 @@ def active_zpod(zcli_as, namer, zcore_profile_items, endpoint, superadmin_client
 
 
 def test_add_component_to_zpod_creates_dns_entry(
-    zcli_as, active_zpod, superadmin_client, poll_zpod_component_status, wait_dns_resolves
+    zcli_as, active_zpod, superadmin_client, poll_zpod_component_status, wait_dns_resolves, prefect_diag
 ):
     """Adding a component to an existing zpod deploys it and creates a resolvable DNS entry."""
     components = superadmin_client.components_get_all.sync() or []
@@ -180,6 +188,9 @@ def test_add_component_to_zpod_creates_dns_entry(
 
     resolved_ip = wait_dns_resolves(added.fqdn)
     assert resolved_ip, f"expected {added.fqdn} to resolve via DNS after adding the component"
+
+    zpod = superadmin_client.zpods_get.sync(id=f"name={active_zpod}")
+    assert_run_tagged(prefect_diag, zpod, f"{active_zpod} adding {candidate.component_uid}")
 
 
 def test_remove_component_from_zpod_removes_dns_entry(
@@ -263,7 +274,7 @@ def test_destroy_during_deploy_cancels_it(
     try:
         _destroy_during_deploy(
             moment, runner, zpod_name, profile, zcore_profile, endpoint, superadmin_client,
-            prefect_diag, poll_zpod_deleted, wait_dns_nxdomain, diag, deploy_timeout,
+            prefect_diag, poll_zpod_deleted, wait_dns_nxdomain, diag, deploy_timeout, e2e_config,
         )
     finally:
         if profile != zcore_profile:
@@ -275,7 +286,7 @@ def test_destroy_during_deploy_cancels_it(
 
 def _destroy_during_deploy(
     moment, runner, zpod_name, profile, zcore_profile, endpoint, superadmin_client,
-    prefect_diag, poll_zpod_deleted, wait_dns_nxdomain, diag, deploy_timeout,
+    prefect_diag, poll_zpod_deleted, wait_dns_nxdomain, diag, deploy_timeout, e2e_config,
 ):
     result = runner(
         "zpod", "create", zpod_name, "--endpoint", endpoint.name, "--profile", profile,
@@ -324,6 +335,15 @@ def _destroy_during_deploy(
         assert vcsa["state_type"] in ("FAILED", "CRASHED"), (
             f"{vcsa['name']} ended {vcsa['state_type']}: the cancel did not stop it"
         )
+    # The activity log closes the cancelled deploy as CANCELLED, not FAILED.
+    ops = httpx.get(
+        f"{e2e_config.api_base_url.rstrip('/')}/zpods/{zpod.id}/events",
+        params={"kind": "operation", "action": "zpod.deploy"},
+        headers={"access_token": e2e_config.superadmin_token},
+        timeout=60,
+    ).json()
+    [op] = [o for o in ops if o["flow_run_id"] == deploy_run["id"]]
+    assert op["status"] == "CANCELLED", f"deploy operation ended {op['status']}: {op['message']}"
     destroy_run = prefect_diag.find_flow_run(f"Destroy {zpod_name}")
     logs = "\n".join(prefect_diag.get_logs(destroy_run["id"]))
     assert f"run {deploy_run['name']} ({deploy_run['id']})" in logs, (

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.route_logger import RouteLogger
 
 from .zpod__dependencies import ZpodAnnotations, ZpodDepends
@@ -63,12 +64,22 @@ def dns_add(
             detail="Must have ip or host_id",
         )
 
-    return zpod_dns_service.add(
+    activity.action(
+        zpod_dns_service,
+        zpod,
+        "dns.add",
+        f"DNS {dns_in.hostname} → {dns_in.ip or 'host ' + str(dns_in.host_id)} added",
+        target=("dns", dns_in.hostname),
+        details=dns_in,
+    )
+    result = zpod_dns_service.add(
         zpod=zpod,
         hostname=dns_in.hostname,
         ip=dns_in.ip,
         host_id=dns_in.host_id,
     )
+    zpod_dns_service.session.commit()
+    return result
 
 
 @router.put(
@@ -84,7 +95,15 @@ def dns_update(
     zpod_dns: ZpodDnsAnnotations.GetZpodDns,
     dns_in: ZpodDnsUpdate,
 ):
-    return zpod_dns_service.update(
+    activity.action(
+        zpod_dns_service,
+        zpod,
+        "dns.update",
+        f"DNS {zpod_dns['hostname']} ({zpod_dns['ip']}) updated",
+        target=("dns", zpod_dns["hostname"]),
+        details=dns_in,
+    )
+    result = zpod_dns_service.update(
         zpod=zpod,
         hostname=zpod_dns["hostname"],
         ip=zpod_dns["ip"],
@@ -92,6 +111,8 @@ def dns_update(
         newip=dns_in.ip,
         newhost_id=dns_in.host_id,
     )
+    zpod_dns_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -106,8 +127,16 @@ def dns_remove(
     zpod_dns_service: ZpodDnsAnnotations.ZpodDnsService,
     zpod_dns: ZpodDnsAnnotations.GetZpodDns,
 ):
+    activity.action(
+        zpod_dns_service,
+        zpod,
+        "dns.remove",
+        f"DNS {zpod_dns['hostname']} ({zpod_dns['ip']}) removed",
+        target=("dns", zpod_dns["hostname"]),
+    )
     zpod_dns_service.remove(
         zpod=zpod,
         ip=str(zpod_dns["ip"]),
         hostname=zpod_dns["hostname"],
     )
+    zpod_dns_service.session.commit()

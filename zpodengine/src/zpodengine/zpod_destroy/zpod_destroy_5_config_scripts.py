@@ -2,6 +2,7 @@ from prefect import task
 
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodStatus
+from zpodcommon.lib.zpod_status import set_zpod_status
 from zpodengine.lib import database
 
 
@@ -9,7 +10,7 @@ from zpodengine.lib import database
 def zpod_destroy_config_scripts(*, zpod_id: int):
     with database.get_session_ctx() as session:
         zpod = session.get(M.Zpod, zpod_id)
-        zpod.status = ZpodStatus.CONFIG_SCRIPTS
+        set_zpod_status(zpod, ZpodStatus.CONFIG_SCRIPTS, destroy=True)
         session.add(zpod)
         session.commit()
 

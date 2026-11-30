@@ -8,7 +8,7 @@ from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.component_view_full import ComponentViewFull
 from ...models.http_validation_error import HTTPValidationError
-from ...types import Response
+from ...types import UNSET, Response, Unset
 
 
 class ComponentsDisable:
@@ -18,13 +18,22 @@ class ComponentsDisable:
     def _get_kwargs(
         self,
         id: str,
+        *,
+        force: bool | Unset = False,
     ) -> dict[str, Any]:
+
+        params: dict[str, Any] = {}
+
+        params["force"] = force
+
+        params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
         _kwargs: dict[str, Any] = {
             "method": "put",
             "url": "/components/{id}/disable".format(
                 id=quote(str(id), safe=""),
             ),
+            "params": params,
         }
 
         return _kwargs
@@ -60,11 +69,17 @@ class ComponentsDisable:
     def sync_detailed(
         self,
         id: str,
+        *,
+        force: bool | Unset = False,
     ) -> Response[ComponentViewFull | HTTPValidationError]:
         """Disable
 
+         Disable a component and delete its downloaded file. Refused (409) while a
+        profile names it or a zPod not DELETED holds it, unless force=true.
+
         Args:
             id (str):
+            force (bool | Unset):  Default: False.
 
         Raises:
             errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -76,6 +91,7 @@ class ComponentsDisable:
 
         kwargs = self._get_kwargs(
             id=id,
+            force=force,
         )
 
         response = self.client.get_httpx_client().request(
@@ -87,11 +103,17 @@ class ComponentsDisable:
     def sync(
         self,
         id: str,
+        *,
+        force: bool | Unset = False,
     ) -> ComponentViewFull | HTTPValidationError | None:
         """Disable
 
+         Disable a component and delete its downloaded file. Refused (409) while a
+        profile names it or a zPod not DELETED holds it, unless force=true.
+
         Args:
             id (str):
+            force (bool | Unset):  Default: False.
 
         Raises:
             errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -103,16 +125,23 @@ class ComponentsDisable:
 
         return self.sync_detailed(
             id=id,
+            force=force,
         ).parsed
 
     async def asyncio_detailed(
         self,
         id: str,
+        *,
+        force: bool | Unset = False,
     ) -> Response[ComponentViewFull | HTTPValidationError]:
         """Disable
 
+         Disable a component and delete its downloaded file. Refused (409) while a
+        profile names it or a zPod not DELETED holds it, unless force=true.
+
         Args:
             id (str):
+            force (bool | Unset):  Default: False.
 
         Raises:
             errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -124,6 +153,7 @@ class ComponentsDisable:
 
         kwargs = self._get_kwargs(
             id=id,
+            force=force,
         )
 
         response = await self.client.get_async_httpx_client().request(**kwargs)
@@ -133,11 +163,17 @@ class ComponentsDisable:
     async def asyncio(
         self,
         id: str,
+        *,
+        force: bool | Unset = False,
     ) -> ComponentViewFull | HTTPValidationError | None:
         """Disable
 
+         Disable a component and delete its downloaded file. Refused (409) while a
+        profile names it or a zPod not DELETED holds it, unless force=true.
+
         Args:
             id (str):
+            force (bool | Unset):  Default: False.
 
         Raises:
             errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -150,5 +186,6 @@ class ComponentsDisable:
         return (
             await self.asyncio_detailed(
                 id=id,
+                force=force,
             )
         ).parsed

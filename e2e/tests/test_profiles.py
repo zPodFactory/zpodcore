@@ -8,6 +8,7 @@ until real samples exist.
 
 import json
 
+import httpx
 import pytest
 
 from e2e.insight import Beat, Insight
@@ -180,7 +181,7 @@ def _gate_profile_payload(component_uid: str) -> str:
 
 
 @pytest.mark.destructive
-def test_profile_create_rejected_while_component_inactive(zcli_as, namer):
+def test_profile_create_rejected_while_component_inactive(zcli_as, namer, e2e_config):
     """Creating a profile referencing an INACTIVE component is rejected cleanly.
 
     Deliberately forces PROFILE_GATE_COMPONENT_UID to INACTIVE first (rather
@@ -191,7 +192,13 @@ def test_profile_create_rejected_while_component_inactive(zcli_as, namer):
     component, both sides of the same validation gate.
     """
     runner = zcli_as("superadmin")
-    runner("component", "disable", PROFILE_GATE_COMPONENT_UID, check=False)
+    # force: the "proxmox" profile names it; over HTTP, the PyPI zcli has no --force
+    httpx.put(
+        f"{e2e_config.api_base_url.rstrip('/')}/components/uid={PROFILE_GATE_COMPONENT_UID}/disable",
+        params={"force": True},
+        headers={"access_token": e2e_config.superadmin_token},
+        timeout=60,
+    )
 
     name = namer("profile-gate-reject")
     result = runner("profile", "create", name, "--profile", _gate_profile_payload(PROFILE_GATE_COMPONENT_UID), check=False)

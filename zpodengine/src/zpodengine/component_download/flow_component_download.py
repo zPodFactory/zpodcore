@@ -5,6 +5,7 @@ import shlex
 import shutil
 import subprocess
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -16,6 +17,7 @@ from zpodcommon import models as M
 from zpodcommon.enums import ComponentDownloadStatus, ComponentStatus
 from zpodcommon.lib.dbutils import DBUtils
 from zpodengine.lib import database
+from zpodengine.lib.sizing import refresh_default_sizing
 
 LIBRARY_PATH = "/library"
 PRODUCTS_PATH = "/products"
@@ -85,6 +87,22 @@ def update_db(
     component.download_status = download_status
     component.status = status
     with database.get_session_ctx() as session:
+        session.add(component)
+        session.commit()
+
+
+def update_download_bytes(uid: str, size: int, expected: int, started_at) -> None:
+    """Record what a download in flight has written, for its speed and time left."""
+    with database.get_session_ctx() as session:
+        component = session.exec(
+            select(M.Component).where(M.Component.component_uid == uid)
+        ).first()
+        if component is None:
+            return
+        component.download_bytes = max(size, 0)
+        component.download_expected_bytes = expected
+        component.download_started_at = started_at
+        component.download_updated_at = datetime.now(UTC).replace(tzinfo=None)
         session.add(component)
         session.commit()
 
@@ -176,8 +194,18 @@ def download_component(component: Component) -> int:
                 component.component_uid,
                 ComponentDownloadStatus.FAILED_AUTHENTICATION,
             )
+        elif "404" in stderr or "Not Found" in stderr:
+            # wget exits 8 for any HTTP error, so only stderr tells a 404 apart
+            logger.error(
+                f"The source no longer has {component.component_download_file}"
+                f" (404): {_redact_broadcom_token(stderr.strip())}"
+            )
+            update_db(component.component_uid, ComponentDownloadStatus.FAILED_NOT_FOUND)
         else:
-            logger.error(f"Error downloading {component.component_uid}: {stderr or e}")
+            logger.error(
+                f"Error downloading {component.component_uid}:"
+                f" {_redact_broadcom_token(stderr or str(e))}"
+            )
             update_db(component.component_uid, ComponentDownloadStatus.FAILED_UNKNOWN)
         raise e
     except Exception as e:
@@ -283,6 +311,7 @@ def verify_checksum(component: Component, filename: Path) -> bool:
     if component.component_download_file_checksum is None:
         if component.component_dl_path.exists():
             update_db(component.component_uid, ComponentDownloadStatus.COMPLETED)
+            refresh_default_sizing(component.component_uid)
         return
 
     logger.info(f"Verifying {component.component_uid} checksum ...")
@@ -311,6 +340,7 @@ def verify_checksum(component: Component, filename: Path) -> bool:
         ComponentDownloadStatus.COMPLETED,
         ComponentStatus.ACTIVE,
     )
+    refresh_default_sizing(component.component_uid)
     return True
 
 
@@ -365,6 +395,7 @@ def update_download_progress(component):
 
     last_size = -1
     stable_polls = 0
+    started_at = datetime.now(UTC).replace(tzinfo=None)
 
     while True:
         progress = track_download_progress(dl_path, tmp_dl_path, expected_size)
@@ -374,6 +405,11 @@ def update_download_progress(component):
             break
 
         update_db(component.component_uid, progress)
+        path = Path(dl_path) if Path(dl_path).exists() else Path(tmp_dl_path)
+        if path.exists():
+            update_download_bytes(
+                component.component_uid, path.stat().st_size, expected_size, started_at
+            )
         logger.info(
             f"Download progress for component {component.component_uid}: {progress}%"
         )

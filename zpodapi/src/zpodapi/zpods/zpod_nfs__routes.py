@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Response, status
 
+from zpodapi.lib import activity
 from zpodapi.lib.route_logger import RouteLogger
 
 from .zpod__dependencies import ZpodAnnotations, ZpodDepends
@@ -80,7 +81,17 @@ def nfs_add(
     export_in: ZpodNfsCreate,
 ):
     """Export a folder of a storage (created when missing); clients default to *."""
-    return zpod_nfs_service.add(zpod, export_in)
+    activity.action(
+        zpod_nfs_service,
+        zpod,
+        "nfs.export.create",
+        f"NFS export of {export_in.storage}/{export_in.folder} created",
+        target=("export", f"{export_in.storage}/{export_in.folder}"),
+        details=export_in,
+    )
+    result = zpod_nfs_service.add(zpod, export_in)
+    zpod_nfs_service.session.commit()
+    return result
 
 
 @router.put(
@@ -100,7 +111,17 @@ def nfs_set(
     response: Response,
 ):
     """Make the export exactly this: 200 when replaced, 201 when created."""
-    return zpod_nfs_service.set(zpod, storage, folder, export_in, response)
+    activity.action(
+        zpod_nfs_service,
+        zpod,
+        "nfs.export.update",
+        f"NFS export of {storage}/{folder} set",
+        target=("export", f"{storage}/{folder}"),
+        details=export_in,
+    )
+    result = zpod_nfs_service.set(zpod, storage, folder, export_in, response)
+    zpod_nfs_service.session.commit()
+    return result
 
 
 @router.post(
@@ -117,7 +138,17 @@ def nfs_client_add(
     folder: str,
     client_in: ZpodNfsClientAdd,
 ):
-    return zpod_nfs_service.client_add(zpod, storage, folder, client_in)
+    activity.action(
+        zpod_nfs_service,
+        zpod,
+        "nfs.client.add",
+        f"NFS client added to {storage}/{folder}",
+        target=("export", f"{storage}/{folder}"),
+        details=client_in,
+    )
+    result = zpod_nfs_service.client_add(zpod, storage, folder, client_in)
+    zpod_nfs_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -135,7 +166,16 @@ def nfs_client_remove(
     client: str,
 ):
     """Remove one client; the last one removes the export (the folder stays)."""
-    return zpod_nfs_service.client_remove(zpod, storage, folder, client)
+    activity.action(
+        zpod_nfs_service,
+        zpod,
+        "nfs.client.remove",
+        f"NFS client {client} removed from {storage}/{folder}",
+        target=("export", f"{storage}/{folder}"),
+    )
+    result = zpod_nfs_service.client_remove(zpod, storage, folder, client)
+    zpod_nfs_service.session.commit()
+    return result
 
 
 @router.delete(
@@ -152,4 +192,13 @@ def nfs_remove(
     folder: str,
 ):
     """Stop exporting a folder; the folder and its data stay."""
-    return zpod_nfs_service.remove(zpod, storage, folder)
+    activity.action(
+        zpod_nfs_service,
+        zpod,
+        "nfs.export.delete",
+        f"NFS export of {storage}/{folder} deleted",
+        target=("export", f"{storage}/{folder}"),
+    )
+    result = zpod_nfs_service.remove(zpod, storage, folder)
+    zpod_nfs_service.session.commit()
+    return result
