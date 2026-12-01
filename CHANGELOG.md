@@ -29,6 +29,15 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ## [Unreleased]
 
+### zPod Engine
+
+#### Fixed
+
+- `ff_endpoint_ova_staging` no longer fails on a vCenter account that can't assign every
+  network: the staging import used `VM Network` or the first network found, and was denied
+  `Network.Assign` there, so each deploy fell back to a full OVA upload. It now picks among
+  the networks the account holds `Network.Assign` on, still preferring `VM Network`.
+
 ## [0.99.0] — 2026-11-30
 
 The 1.0 candidate: zPodFactory now measures itself. The API reports on zPods, profiles,

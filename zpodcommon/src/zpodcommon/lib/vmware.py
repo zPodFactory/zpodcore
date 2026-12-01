@@ -433,17 +433,34 @@ class vCenter:
         return "/" + "/".join(reversed(parts))
 
     def get_network(self, name=None, preferred="VM Network"):
-        """Return the network named `name`; if `name` is None, return any
-        network on the endpoint, preferring `preferred`."""
+        """Return the network named `name`; if `name` is None, return a network on
+        the endpoint this session may attach a VM to (Network.Assign), preferring
+        `preferred`, or None when there is none."""
         if name is not None:
             return self.get_portgroup(name)
         networks = self.get_obj_list(vim.Network)
         if not networks:
             return None
+        granted = self.granted(networks, "Network.Assign")
+        networks = [net for net in networks if net._moId in granted]
         for net in networks:
             if net.name == preferred:
                 return net
-        return networks[0]
+        return networks[0] if networks else None
+
+    def granted(self, entities, privilege) -> set[str]:
+        """The moIds of `entities` this session holds `privilege` on, in one call."""
+        content = self.si.content
+        result = content.authorizationManager.HasPrivilegeOnEntities(
+            entity=list(entities),  # a container view is typed ManagedObject[]
+            sessionId=content.sessionManager.currentSession.key,
+            privId=[privilege],
+        )
+        return {
+            r.entity._moId
+            for r in result or []
+            if all(p.isGranted for p in r.privAvailability)
+        }
 
     def mark_as_template(self, vm):
         vm.MarkAsTemplate()
