@@ -155,7 +155,10 @@ def stage_ova(vc, *, component, compute, staging_folder, govc_spec, govc_url):
     """
     network = vc.get_network()
     if network is None:
-        raise RuntimeError("no network found on endpoint for staging import")
+        raise RuntimeError(
+            "no network on the endpoint this account can assign (Network.Assign) "
+            "for the staging import"
+        )
     options = build_staging_options(govc_spec, network.name)
     options_filename = f"/tmp/{component.component_uid}.staging.json"
     with open(options_filename, "w") as f:
