@@ -37,6 +37,13 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   network: the staging import used `VM Network` or the first network found, and was denied
   `Network.Assign` there, so each deploy fell back to a full OVA upload. It now picks among
   the networks the account holds `Network.Assign` on, still preferring `VM Network`.
+- Disabling a component now deletes its staged OVA template (`ff_endpoint_ova_staging`) from
+  every endpoint vCenter; it stayed there for good, using datastore space, and a disable then
+  enable kept cloning the old template. `PUT /components/{id}/disable` starts the new
+  `component_template_remove` flow, whatever the flag says now. It visits each vCenter and VM
+  folder once, leaves a template a deploy is staging right now, and ends Failed naming any
+  vCenter it couldn't clean. The disable never waits for it or fails because of it. zPod VMs
+  are full clones and don't depend on the template. `just zpodengine-deploy-all` registers it.
 
 ## [0.99.0] — 2026-11-30
 

@@ -68,6 +68,11 @@ deployments:
   schedule: {}
   work_pool: *zpodengine_work_pool
 
+- name: component_template_remove
+  entrypoint: src/zpodengine/component_template_remove/flow_component_template_remove.py:flow_component_template_remove
+  schedule: {}
+  work_pool: *zpodengine_work_pool
+
 - name: component_sync
   entrypoint: src/zpodengine/component_sync/flow_component_sync.py:flow_component_sync
   schedule: {}
