@@ -29,6 +29,12 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ## [Unreleased]
 
+### Breaking
+
+- **The Prefect port (`ZPODENGINE_HOSTPORT`) is read-only, except for cancelling runs.** A
+  script or `prefect` CLI that started, retried, deleted or edited anything through it now gets
+  403; full access is on `ZPODENGINE_ADMIN_HOSTPORT` (default `127.0.0.1:8061`), from the host.
+
 ### zPod Engine
 
 #### Fixed
@@ -44,6 +50,16 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   folder once, leaves a template a deploy is staging right now, and ends Failed naming any
   vCenter it couldn't clean. The disable never waits for it or fails because of it. zPod VMs
   are full clones and don't depend on the template. `just zpodengine-deploy-all` registers it.
+
+### Stack and operations
+
+#### Added
+
+- **New `zpodengineproxy` service (nginx) in front of the Prefect server**, so anyone who can
+  reach the Prefect UI can read runs and logs and cancel a run, but not start, retry or change
+  one. Both UIs (`/` and `/v2`) work through it. zpodapi and the worker still reach the server
+  directly on the Docker network; `just zpodengine-cmd`, `just zpodengine-deploy-all` and
+  `just zcore-transition` use `ZPODENGINE_ADMIN_HOSTPORT`.
 
 ## [0.99.0] — 2026-11-30
 
