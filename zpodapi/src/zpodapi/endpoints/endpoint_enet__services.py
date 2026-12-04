@@ -1,4 +1,5 @@
 from zpodapi import settings
+from zpodapi.lib.maintenance import refuse_if_maintenance
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import models as M
 from zpodcommon.lib.nsx import NsxClient
@@ -38,6 +39,7 @@ class EndpointENetService(ServiceBase):
         endpoint: M.Endpoint,
         name: str,
     ):
+        refuse_if_maintenance(endpoint, f"creating the enet {name}")
         project_id = f"{settings.SITE_ID}-{name}-enet-project"
         epnet = endpoint.endpoints["network"]
         with NsxClient.auth_by_endpoint(endpoint=endpoint) as nsx:
@@ -64,6 +66,7 @@ class EndpointENetService(ServiceBase):
         endpoint: M.Endpoint,
         name: str,
     ):
+        refuse_if_maintenance(endpoint, f"destroying the enet {name}")
         project_id = f"{settings.SITE_ID}-{name}-enet-project"
         zpod_engine = ZpodEngineClient()
         zpod_engine.create_flow_run_by_name(

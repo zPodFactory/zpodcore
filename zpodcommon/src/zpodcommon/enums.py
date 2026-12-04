@@ -46,7 +46,15 @@ class EndpointPermission(str, Enum):
 
 class EndpointStatus(str, Enum):
     ACTIVE = "ACTIVE"
+    MAINTENANCE = "MAINTENANCE"  # usable, but no new operation may target it
     DELETED = "DELETED"
+
+
+class EndpointStatusUpdate(str, Enum):
+    """The statuses PATCH /endpoints/{id} may set; DELETED is DELETE's job."""
+
+    ACTIVE = "ACTIVE"
+    MAINTENANCE = "MAINTENANCE"
 
 
 class UserStatus(str, Enum):

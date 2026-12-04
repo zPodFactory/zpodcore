@@ -258,8 +258,8 @@ def apply_usage_retention(session, now: datetime) -> int:
     deleted += session.exec(
         delete(M.ZpodVmCurrent).where(M.ZpodVmCurrent.zpod_id.not_in(live))
     ).rowcount
-    # current hosts of an endpoint no longer collected (removed or not ACTIVE)
-    active = select(M.Endpoint.id).where(M.Endpoint.status == "ACTIVE")
+    # current hosts of an endpoint no longer collected (deleted)
+    active = select(M.Endpoint.id).where(M.Endpoint.status != "DELETED")
     deleted += session.exec(
         delete(M.EndpointHostCurrent).where(
             M.EndpointHostCurrent.endpoint_id.not_in(active)

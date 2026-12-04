@@ -11,6 +11,7 @@ import re
 
 from fastapi import HTTPException, status
 
+from zpodapi.lib.maintenance import refuse_if_maintenance
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import models as M
 from zpodcommon.enums import ZpodDiskKind, ZpodDiskStatus
@@ -185,6 +186,8 @@ class ZpodDiskService(ServiceBase):
     # ── changes ──────────────────────────────────────────────────────────────
 
     def schedule(self, flow: str, run_name: str, zpod: M.Zpod, **params) -> str | None:
+        # Every disk change goes through here, before anything is committed.
+        refuse_if_maintenance(zpod.endpoint, f"a disk change on zPod {zpod.name}")
         run = ZpodEngineClient().create_flow_run_by_name(
             flow_name=flow,
             deployment_name=flow,

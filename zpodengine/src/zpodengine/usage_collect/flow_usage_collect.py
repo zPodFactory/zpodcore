@@ -386,7 +386,7 @@ def flow_usage_collect():
         return
     with database.get_session_ctx() as session:
         endpoints = session.exec(
-            select(M.Endpoint).where(M.Endpoint.status == EndpointStatus.ACTIVE)
+            select(M.Endpoint).where(M.Endpoint.status != EndpointStatus.DELETED)
         ).all()
         live = session.exec(
             select(M.Zpod.id, M.Zpod.name, M.Zpod.profile, M.Zpod.endpoint_id).where(

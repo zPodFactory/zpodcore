@@ -28,6 +28,7 @@ from zpodsdk.models.endpoint_network_create import EndpointNetworkCreate
 from zpodsdk.models.endpoint_network_drivers import EndpointNetworkDrivers
 from zpodsdk.models.endpoint_network_update import EndpointNetworkUpdate
 from zpodsdk.models.endpoint_network_view import EndpointNetworkView
+from zpodsdk.models.endpoint_status_update import EndpointStatusUpdate
 from zpodsdk.models.endpoint_update import EndpointUpdate
 from zpodsdk.models.endpoints_create import EndpointsCreate
 from zpodsdk.models.endpoints_update import EndpointsUpdate
@@ -35,6 +36,14 @@ from zpodsdk.types import Unset
 
 app = typer.Typer(help="Manage Endpoints")
 app.add_typer(endpoint_permission_cli.app, name="permission")
+maintenance_app = typer.Typer(
+    help="Put an endpoint in maintenance: no new zPod, destroy, component, disk, "
+    "global routing or enet operation on it, superadmins included",
+    no_args_is_help=True,
+)
+app.add_typer(maintenance_app, name="maintenance")
+
+STATUS_STYLE = {"ACTIVE": "green", "MAINTENANCE": "yellow"}
 
 
 def endpoint_line(data, key):
@@ -95,6 +104,7 @@ def generate_table(endpoints: list, title: str, all_endpoint_keys=False):
     )
     table.add_column("Name")
     table.add_column("Description")
+    table.add_column("Status")
     table.add_column("Compute")
     table.add_column("Network")
 
@@ -103,6 +113,7 @@ def generate_table(endpoints: list, title: str, all_endpoint_keys=False):
         table.add_row(
             f"[dark_khaki]{endpoint.name}[/dark_khaki]",
             endpoint.description,
+            f"[{STATUS_STYLE.get(endpoint.status, 'white')}]{endpoint.status}[/]",
             endpoint_output(ep.compute, compute_endpoint_keys),
             endpoint_output(ep.network, network_endpoint_keys),
         )
@@ -501,3 +512,38 @@ def validate_hostname(hostname: str) -> bool:
 
     # Check that all labels match that pattern.
     return all(fqdn.match(label) for label in labels)
+
+
+def set_status(endpoint_name: str, status: EndpointStatusUpdate) -> None:
+    z: ZpodClient = ZpodClient()
+    z.endpoints_update.sync(
+        id=f"name={endpoint_name}", body=EndpointUpdate(status=status)
+    )
+
+
+EndpointNameArgument = Annotated[
+    str, typer.Argument(help="Endpoint name", show_default=False)
+]
+
+
+@maintenance_app.command(name="on", no_args_is_help=True)
+@unexpected_status_handler
+def endpoint_maintenance_on(endpoint_name: EndpointNameArgument):
+    """
+    Put an endpoint in maintenance (superadmin)
+    """
+    set_status(endpoint_name, EndpointStatusUpdate.MAINTENANCE)
+    print(
+        f"Endpoint [magenta]{endpoint_name}[/magenta] is in maintenance: new "
+        "operations on it are refused."
+    )
+
+
+@maintenance_app.command(name="off", no_args_is_help=True)
+@unexpected_status_handler
+def endpoint_maintenance_off(endpoint_name: EndpointNameArgument):
+    """
+    Take an endpoint out of maintenance (superadmin)
+    """
+    set_status(endpoint_name, EndpointStatusUpdate.ACTIVE)
+    print(f"Endpoint [magenta]{endpoint_name}[/magenta] is out of maintenance.")

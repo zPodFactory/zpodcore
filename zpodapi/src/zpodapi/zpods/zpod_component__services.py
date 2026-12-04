@@ -3,6 +3,7 @@ from ipaddress import IPv4Address
 from fastapi import HTTPException, status
 from sqlmodel import SQLModel, select
 
+from zpodapi.lib.maintenance import refuse_if_maintenance
 from zpodapi.lib.service_base import ServiceBase
 from zpodapi.profiles.profile__utils import check_fqdn_length, compute_zpod_domain
 from zpodapi.zpods.zpod_component__schemas import ZpodComponentCreate
@@ -30,6 +31,7 @@ class ZpodComponentService(ServiceBase):
         zpod: M.Zpod,
         component_in: ZpodComponentCreate,
     ):
+        refuse_if_maintenance(zpod.endpoint, f"adding a component to zPod {zpod.name}")
         hostname = component_in.hostname
         host_id = component_in.host_id
         network = (
@@ -173,6 +175,10 @@ class ZpodComponentService(ServiceBase):
         *,
         zpod_component,
     ):
+        refuse_if_maintenance(
+            zpod_component.zpod.endpoint,
+            f"removing a component from zPod {zpod_component.zpod.name}",
+        )
         zpod_engine = ZpodEngineClient()
         run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_component_remove",

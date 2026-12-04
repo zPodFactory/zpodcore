@@ -29,6 +29,33 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ## [Unreleased]
 
+### zPod API
+
+#### Added
+
+- Endpoint status `MAINTENANCE`: no new operation may target the endpoint, superadmins
+  included. Refused with 503 are a new zPod, a zPod destroy, a component add or remove, a disk
+  add, grow or remove, a global network or routing change, and an enet create or destroy, with
+  "Endpoint <name> is in maintenance, please contact an administrator." Runs already started
+  are not touched, and everything else (reading, zcore networks and storage) keeps working.
+  A superadmin switches it with `PATCH /endpoints/{id}` `{"status": "MAINTENANCE"}` (or
+  `"ACTIVE"`). An endpoint in maintenance stays listed, keeps its usage metrics, and
+  `/stats/attention` lists it as an `endpoint_maintenance` warning.
+
+### zcli
+
+#### Added
+
+- `zcli endpoint maintenance on|off <endpoint>` (superadmin), and `zcli endpoint list` shows
+  each endpoint's status.
+
+### zpodsdk
+
+#### Added
+
+- `EndpointUpdate.status` (`EndpointStatusUpdate`: `ACTIVE`, `MAINTENANCE`), and
+  `EndpointStatus.MAINTENANCE`.
+
 ### zPod Engine
 
 #### Fixed
@@ -41,7 +68,8 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   every endpoint vCenter; it stayed there for good, using datastore space, and a disable then
   enable kept cloning the old template. `PUT /components/{id}/disable` starts the new
   `component_template_remove` flow, whatever the flag says now. It visits each vCenter and VM
-  folder once, leaves a template a deploy is staging right now, and ends Failed naming any
+  folder once, leaves a template a deploy is staging right now or on a vCenter with an
+  endpoint in maintenance, and ends Failed naming any
   vCenter it couldn't clean. The disable never waits for it or fails because of it. zPod VMs
   are full clones and don't depend on the template. `just zpodengine-deploy-all` registers it.
 

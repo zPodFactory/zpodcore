@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlmodel import or_, select
 
 from zpodapi import settings
+from zpodapi.lib.maintenance import refuse_if_maintenance
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import enums
 from zpodcommon import models as M
@@ -126,7 +127,7 @@ class ZpodService(ServiceBase):
         endpoint = self.session.exec(
             select(M.Endpoint).where(
                 M.Endpoint.id == item_in.endpoint_id,
-                M.Endpoint.status == enums.EndpointStatus.ACTIVE,
+                M.Endpoint.status != enums.EndpointStatus.DELETED,
             )
         ).first()
 
@@ -135,6 +136,7 @@ class ZpodService(ServiceBase):
                 status_code=status.HTTP_406_NOT_ACCEPTABLE,
                 detail="Endpoint not found or not active",
             )
+        refuse_if_maintenance(endpoint, "a new zPod")
 
         features = item_in.features
         if not features:
@@ -265,6 +267,7 @@ class ZpodService(ServiceBase):
             )
 
     def delete(self, *, zpod: M.Zpod):
+        refuse_if_maintenance(zpod.endpoint, f"destroying zPod {zpod.name}")
         zpod_engine = ZpodEngineClient()
         run = zpod_engine.create_flow_run_by_name(
             flow_name="zpod_destroy",

@@ -21,7 +21,12 @@ from sqlmodel import Session, select
 
 from zpodapi.profiles.profile__utils import walk_profile
 from zpodcommon import models as M
-from zpodcommon.enums import ComponentDownloadStatus, ZpodPermission, ZpodStatus
+from zpodcommon.enums import (
+    ComponentDownloadStatus,
+    EndpointStatus,
+    ZpodPermission,
+    ZpodStatus,
+)
 from zpodcommon.lib.zpodengine_client import ZpodEngineClient
 
 from . import stat__cache
@@ -834,7 +839,8 @@ class StatsService(EngineStats):
                         "link": f"/profiles?profile={name}",
                     }
                 )
-        names = {x.id: x.name for x in self.session.exec(select(M.Endpoint)).all()}
+        endpoints = self.session.exec(select(M.Endpoint)).all()
+        names = {x.id: x.name for x in endpoints}
         for e in stat__usage.endpoints_summary(self.session):
             h = e["health"] or {}
             title = names.get(e["endpoint_id"], str(e["endpoint_id"]))
@@ -864,6 +870,19 @@ class StatsService(EngineStats):
                         "at": h.get("vcenter_checked_at"),
                     }
                 )
+        for endpoint in endpoints:
+            if endpoint.status != EndpointStatus.MAINTENANCE:
+                continue
+            items.append(
+                {
+                    "kind": "endpoint_maintenance",
+                    "severity": "warning",
+                    "title": endpoint.name,
+                    "detail": "In maintenance: no new zPod, destroy, component, "
+                    "disk, global routing or enet operation",
+                    "link": f"/endpoints/{endpoint.id}",
+                }
+            )
         st = stat__host.host_status()
         if st and st.get("reboot_required"):
             items.append(
@@ -900,7 +919,7 @@ class StatsService(EngineStats):
 
         endpoints = self.session.exec(
             select(M.Endpoint)
-            .where(M.Endpoint.status == "ACTIVE")
+            .where(M.Endpoint.status != "DELETED")
             .order_by(M.Endpoint.name)
         ).all()
         zpods = self.session.exec(
