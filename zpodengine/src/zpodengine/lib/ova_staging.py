@@ -20,6 +20,7 @@ caller falls back to a plain ``govc import.ova`` if anything raises.
 import json
 import time
 
+from pyVmomi import vim
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -144,6 +145,25 @@ def ensure_staged_template(
         print(f"[ova_staging] {uid} staging in progress, waiting...")
         time.sleep(POLL_SECONDS)
         waited += POLL_SECONDS
+
+
+def remove_template(vc, *, vmfolder: str, uid: str) -> bool:
+    """Delete the staged template of `uid` under `vmfolder`; False when there is
+    none. A clone in flight makes vCenter refuse the delete (raises)."""
+    parent = vc.get_folder(vmfolder)
+    staging = next(
+        (
+            child
+            for child in (parent.childEntity if parent else [])
+            if isinstance(child, vim.Folder) and child.name == STAGING_FOLDER
+        ),
+        None,
+    )
+    template = vc.get_vm(name=uid, root=staging) if staging else None
+    if template is None:
+        return False
+    vc.delete_vm(template)
+    return True
 
 
 def stage_ova(vc, *, component, compute, staging_folder, govc_spec, govc_url):

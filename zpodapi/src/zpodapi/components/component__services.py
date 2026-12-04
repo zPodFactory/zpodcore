@@ -42,7 +42,22 @@ class ComponentService(ServiceBase):
         # The downloaded file is gone — reset so the state stays honest and a
         # later enable() re-downloads it.
         component.download_status = ComponentDownloadStatus.NOT_STARTED
-        return self.crud.save(component)
+        component = self.crud.save(component)
+        self._remove_staged_templates(component)
+        return component
+
+    @staticmethod
+    def _remove_staged_templates(component: M.Component) -> None:
+        """Start the engine flow deleting the component's ff_endpoint_ova_staging
+        templates from the endpoint vCenters. Never blocks the disable."""
+        try:
+            ZpodEngineClient().create_flow_run_by_name(
+                flow_name="component_template_remove",
+                deployment_name="component_template_remove",
+                uid=component.component_uid,
+            )
+        except Exception as e:  # noqa: BLE001
+            print(f"{component.component_uid}: template removal not started: {e}")
 
     def _refuse_if_needed(self, component: M.Component) -> None:
         """409 when a profile names the component or a zPod not DELETED holds it:

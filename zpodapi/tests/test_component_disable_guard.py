@@ -24,9 +24,23 @@ def component(uid, status="ACTIVE"):
     )
 
 
+class FakeZpodEngineClient:
+    """Records the flow runs disable() starts instead of scheduling them."""
+
+    calls: list[dict] = []
+    fail = False
+
+    def create_flow_run_by_name(self, flow_name, deployment_name=None, **kw):
+        if self.fail:
+            raise ConnectionError("zpodengineserver unreachable")
+        self.calls.append({"flow_name": flow_name, **kw})
+
+
 @pytest.fixture(autouse=True)
 def no_products(monkeypatch, tmp_path, session):
     monkeypatch.setattr(component__services, "PRODUCTS_PATH", str(tmp_path))
+    FakeZpodEngineClient.calls, FakeZpodEngineClient.fail = [], False
+    monkeypatch.setattr(component__services, "ZpodEngineClient", FakeZpodEngineClient)
     if (
         session.get(M.Library, 1) is None
         and not session.exec(select(M.Library)).first()
@@ -85,3 +99,32 @@ def test_unused_or_already_inactive_disables(session, superadmin_client):
     assert (
         disable(superadmin_client, "off-1.0").status_code == 201
     )  # nothing left to delete
+
+
+def test_disable_starts_the_template_removal(session, superadmin_client):
+    session.add(component("tmpl-1.0"))
+    session.commit()
+    assert disable(superadmin_client, "tmpl-1.0").status_code == 201
+    assert FakeZpodEngineClient.calls == [
+        {"flow_name": "component_template_remove", "uid": "tmpl-1.0"}
+    ]
+
+
+def test_disable_succeeds_when_the_engine_is_unreachable(session, superadmin_client):
+    session.add(component("down-1.0"))
+    session.commit()
+    FakeZpodEngineClient.fail = True
+    r = disable(superadmin_client, "down-1.0")
+    assert r.status_code == 201 and r.json()["status"] == "INACTIVE"
+
+
+def test_a_refused_disable_starts_nothing(session, superadmin_client):
+    session.add_all(
+        [
+            component("kept-1.0"),
+            M.Profile(name="keep", profile=[[{"component_uid": "kept-1.0"}]]),
+        ]
+    )
+    session.commit()
+    assert disable(superadmin_client, "kept-1.0").status_code == 409
+    assert FakeZpodEngineClient.calls == []
