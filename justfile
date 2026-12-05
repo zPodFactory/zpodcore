@@ -106,6 +106,11 @@ zpod-release version *args:
 zpod-release-check:
   python3 {{justfile_directory()}}/tools/release.py --check
   python3 {{justfile_directory()}}/tools/version_markers.py --check
+  uv --project {{justfile_directory()}}/zpodcli run python {{justfile_directory()}}/tools/skill_commands.py --check
+
+# Regenerate the agent skill's zcli command reference (skills/zpodfactory/references/commands.md)
+zpod-skill-commands:
+  uv --project {{justfile_directory()}}/zpodcli run python {{justfile_directory()}}/tools/skill_commands.py
 
 # Update the stack to main, a release (0.9.1) or any git ref (v0.9.0-2-g3f85190); force: even with deploys running
 zpod-update target="main" force="":

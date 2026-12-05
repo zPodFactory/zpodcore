@@ -46,6 +46,15 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 #### Added
 
+- Agent skill `skills/zpodfactory/` (Agent Skills format): lets an AI agent (Claude Code,
+  opencode, pi, or any agent given the generic prompt) operate a factory. It asks for the
+  API URL and token, or which zcli factory to use when zcli is installed, checks the
+  connection by listing the user's zPods, then works through the REST API or zcli, so a
+  harness without zcli works too. It brings the concepts, step-by-step workflows with the
+  zcli command and the API call for each step, the safety rules (a warning before anything
+  destructive), and a command reference generated from zcli.
+  `skills/README.md` shows how to install it per harness. `just zpod-skill-commands`
+  regenerates the reference; `just zpod-release-check` fails when it is stale.
 - `zcli endpoint maintenance on|off <endpoint>` (superadmin), and `zcli endpoint list` shows
   each endpoint's status.
 

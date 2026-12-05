@@ -63,7 +63,8 @@ def main(
     GLOBAL_FLAGS["svg"] = svg
 
 
-def launch():
+def register():
+    """Attach every command group to `app` (tools/skill_commands.py reads them too)."""
     child_typer = partial(app.add_typer, no_args_is_help=True)
 
     # commands
@@ -79,6 +80,9 @@ def launch():
     child_typer(user_cli.app, name="user")
     child_typer(zpod_cli.app, name="zpod")
 
+
+def launch():
+    register()
     app()
 
 
