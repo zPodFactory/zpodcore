@@ -175,7 +175,7 @@ class StatsAccessView(SchemaBase):
 class AttentionItem(SchemaBase):
     """Something a superadmin should look at, from another page's data."""
 
-    kind: str  # deploy_failed | zpod_old | download_failed | profile_not_ready | endpoint_down | endpoint_partial | reboot_pending
+    kind: str  # deploy_failed | zpod_old | download_failed | profile_not_ready | endpoint_down | endpoint_partial | endpoint_maintenance | reboot_pending
     severity: str  # critical | warning | info
     title: str
     detail: str

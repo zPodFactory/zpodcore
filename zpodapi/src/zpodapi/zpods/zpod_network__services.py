@@ -14,6 +14,7 @@ from ipaddress import IPv4Network, ip_network
 import httpx
 from fastapi import HTTPException, status
 
+from zpodapi.lib.maintenance import refuse_if_maintenance
 from zpodapi.lib.service_base import ServiceBase
 from zpodcommon import models as M
 from zpodcommon.enums import (
@@ -222,6 +223,12 @@ class ZpodNetworkService(ServiceBase):
         item_in: ZpodNetworkCreate,
         current_user: M.User,
     ) -> ZpodNetworkView:
+        if item_in.routing == ZpodNetworkRouting.GLOBAL:
+            # Global routing is set up on the endpoint's NSX: refuse before zcore
+            # creates the VLAN.
+            refuse_if_maintenance(
+                zpod.endpoint, f"a global network on zPod {zpod.name}"
+            )
         if item_in.routing == ZpodNetworkRouting.GLOBAL and not current_user.superadmin:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -537,6 +544,7 @@ class ZpodNetworkService(ServiceBase):
         dry_run: bool,
         current_user: M.User,
     ) -> tuple[M.ZpodNetwork, str | None]:
+        refuse_if_maintenance(zpod.endpoint, f"a routing change on zPod {zpod.name}")
         self.refuse_zpod_kind(
             network, "its routing is fixed to global and managed by the zPod deploy."
         )

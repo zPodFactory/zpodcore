@@ -18,7 +18,7 @@ class EndpointService(ServiceBase):
     def get_all(self):
         return self.get_endpoint_records(
             where=[
-                M.Endpoint.status == EndpointStatus.ACTIVE,
+                M.Endpoint.status != EndpointStatus.DELETED,
             ]
         ).all()
 
@@ -28,7 +28,7 @@ class EndpointService(ServiceBase):
             where.extend(
                 (
                     M.Endpoint.id == id,
-                    M.Endpoint.status == EndpointStatus.ACTIVE,
+                    M.Endpoint.status != EndpointStatus.DELETED,
                 )
             )
         elif name or name_insensitive:
@@ -36,7 +36,7 @@ class EndpointService(ServiceBase):
                 where.append(M.Endpoint.name == name)
             else:
                 where.append(func.lower(M.Endpoint.name) == name_insensitive.lower())
-            where.append(M.Endpoint.status == EndpointStatus.ACTIVE)
+            where.append(M.Endpoint.status != EndpointStatus.DELETED)
         else:
             return None
         return self.get_endpoint_records(where=where).one_or_none()

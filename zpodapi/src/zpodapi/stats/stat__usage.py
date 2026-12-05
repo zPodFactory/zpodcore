@@ -92,7 +92,7 @@ def endpoints_summary(session: Session) -> list[dict]:
     last hour, and the last vCenter / NSX connection check."""
     now = datetime.now(UTC).replace(tzinfo=None)
     endpoints = session.exec(
-        select(M.Endpoint).where(M.Endpoint.status == "ACTIVE")
+        select(M.Endpoint).where(M.Endpoint.status != "DELETED")
     ).all()
 
     def pct(v, cap):

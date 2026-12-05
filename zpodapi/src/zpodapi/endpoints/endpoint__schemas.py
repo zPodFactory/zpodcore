@@ -5,6 +5,7 @@ from pydantic import AfterValidator, ConfigDict, StringConstraints
 from zpodapi.lib.schema_base import Field, SchemaBase
 from zpodapi.lib.types import validate_fqdn
 from zpodcommon import enums
+from zpodcommon.enums import EndpointStatusUpdate
 
 
 # Annotated[Enum, StringConstraints(to_lower=True)] doesn't work with enum types
@@ -155,3 +156,10 @@ class EndpointUpdate(SchemaBase):
     name: Annotated[str, StringConstraints(to_lower=True)] | None = Field(None, D.name)
     description: str | None = Field(None, D.description)
     endpoints: EndpointsUpdate | None = None
+    # not `| None`: an explicit null is a 422, not a NULL in a NOT NULL column
+    status: EndpointStatusUpdate = Field(
+        None,
+        description="MAINTENANCE: no new operation may target the endpoint, "
+        "superadmins included",
+        example="MAINTENANCE",
+    )

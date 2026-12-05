@@ -125,6 +125,19 @@ def test_a_failed_vcenter_is_named_and_the_others_still_cleaned(world, capsys):
     assert ova_staging.try_claim(1, UID)  # released after the failure
 
 
+def test_a_vcenter_with_an_endpoint_in_maintenance_is_left_alone(world, db, capsys):
+    with db() as s:
+        ep2 = s.get(f.M.Endpoint, 2)
+        ep2.status = "MAINTENANCE"
+        s.add(ep2)
+        s.commit()
+    state, out = run(capsys)
+    assert state is None
+    assert world.removed == [("vc-b", "zpods", UID)]
+    assert world.logins == ["vc-b"]
+    assert f"{UID} on ep1 (vc-a, zpods): ep2 in maintenance, left in place" in out
+
+
 class Folder:
     def __init__(self, name, children=()):
         self.name, self.childEntity = name, list(children)

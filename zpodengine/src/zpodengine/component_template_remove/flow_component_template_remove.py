@@ -20,12 +20,13 @@ returned_failed.install()
 
 
 def staging_targets() -> list[dict]:
-    """One entry per vCenter and VM folder: endpoints sharing both share a template."""
+    """One entry per vCenter and VM folder: endpoints sharing both share a template.
+    `maintenance` names its endpoints in maintenance: the vCenter is left alone."""
     targets: dict[tuple[str, str], dict] = {}
     with database.get_session_ctx() as session:
         endpoints = session.exec(
             select(M.Endpoint)
-            .where(M.Endpoint.status == EndpointStatus.ACTIVE)
+            .where(M.Endpoint.status != EndpointStatus.DELETED)
             .order_by(M.Endpoint.id)
         ).all()
         for endpoint in endpoints:
@@ -33,9 +34,17 @@ def staging_targets() -> list[dict]:
             key = (compute["hostname"], compute["vmfolder"])
             target = targets.setdefault(
                 key,
-                {"host": key[0], "vmfolder": key[1], "name": endpoint.name, "ids": []},
+                {
+                    "host": key[0],
+                    "vmfolder": key[1],
+                    "name": endpoint.name,
+                    "ids": [],
+                    "maintenance": [],
+                },
             )
             target["ids"].append(endpoint.id)
+            if endpoint.status == EndpointStatus.MAINTENANCE:
+                target["maintenance"].append(endpoint.name)
     return list(targets.values())
 
 
@@ -66,6 +75,10 @@ def flow_component_template_remove(uid: str):
     failed = []
     for target in staging_targets():
         where = f"{target['name']} ({target['host']}, {target['vmfolder']})"
+        if target["maintenance"]:
+            names = ", ".join(target["maintenance"])
+            print(f"{uid} on {where}: {names} in maintenance, left in place")
+            continue
         try:
             print(f"{uid} on {where}: {remove_on(target, uid)}")
         except Exception as e:  # noqa: BLE001

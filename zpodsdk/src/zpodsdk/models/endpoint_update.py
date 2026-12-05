@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from attrs import define as _attrs_define
 
+from ..models.endpoint_status_update import EndpointStatusUpdate
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -21,11 +22,13 @@ class EndpointUpdate:
         description (None | str | Unset):
         endpoints (EndpointsUpdate | None | Unset):
         name (None | str | Unset):
+        status (EndpointStatusUpdate | Unset): The statuses PATCH /endpoints/{id} may set; DELETED is DELETE's job.
     """
 
     description: None | str | Unset = UNSET
     endpoints: EndpointsUpdate | None | Unset = UNSET
     name: None | str | Unset = UNSET
+    status: EndpointStatusUpdate | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.endpoints_update import EndpointsUpdate
@@ -50,6 +53,10 @@ class EndpointUpdate:
         else:
             name = self.name
 
+        status: str | Unset = UNSET
+        if not isinstance(self.status, Unset):
+            status = self.status.value
+
         field_dict: dict[str, Any] = {}
 
         field_dict.update({})
@@ -59,6 +66,8 @@ class EndpointUpdate:
             field_dict["endpoints"] = endpoints
         if name is not UNSET:
             field_dict["name"] = name
+        if status is not UNSET:
+            field_dict["status"] = status
 
         return field_dict
 
@@ -103,10 +112,18 @@ class EndpointUpdate:
 
         name = _parse_name(d.pop("name", UNSET))
 
+        _status = d.pop("status", UNSET)
+        status: EndpointStatusUpdate | Unset
+        if isinstance(_status, Unset):
+            status = UNSET
+        else:
+            status = EndpointStatusUpdate(_status)
+
         endpoint_update = cls(
             description=description,
             endpoints=endpoints,
             name=name,
+            status=status,
         )
 
         return endpoint_update

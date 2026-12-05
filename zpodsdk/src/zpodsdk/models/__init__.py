@@ -33,6 +33,7 @@ from .endpoint_permission_group_add_remove import EndpointPermissionGroupAddRemo
 from .endpoint_permission_user_add_remove import EndpointPermissionUserAddRemove
 from .endpoint_permission_view import EndpointPermissionView
 from .endpoint_status import EndpointStatus
+from .endpoint_status_update import EndpointStatusUpdate
 from .endpoint_update import EndpointUpdate
 from .endpoint_view import EndpointView
 from .endpoint_view_full import EndpointViewFull
@@ -228,6 +229,7 @@ __all__ = (
     "EndpointPermissionView",
     "EndpointsCreate",
     "EndpointStatus",
+    "EndpointStatusUpdate",
     "EndpointsUpdate",
     "EndpointsView",
     "EndpointUpdate",
