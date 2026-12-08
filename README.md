@@ -77,6 +77,7 @@ The monorepo is split into independently-released subprojects, each with its own
 | `zpodengine/` | Prefect flows | `3.14` (image `prefecthq/prefect:3.x-python3.14`) | Docker, built from the checkout |
 | `zpodsdk_builder/` | Regenerates `zpodsdk` from the OpenAPI document | `3.14` | Docker (internal tool) |
 | `zpodcommon/` | Shared source tree — **no** `pyproject.toml`, consumed via `PYTHONPATH` | n/a | — |
+| `skills/` | Agent skill to operate a factory through the API or zcli ([skills/README.md](skills/README.md)) | n/a | from the checkout |
 
 There is **no uv workspace**: each subproject locks on its own. The root `pyproject.toml`
 only holds ruff config.
