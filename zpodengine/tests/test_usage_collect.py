@@ -917,3 +917,39 @@ def test_partial_health_and_a_second_try(engine, monkeypatch):
     collect.collect_endpoint(ep, ZPODS, ts, ts)
     with Session(engine) as s:
         assert s.get(M.EndpointHealth, 1).vcenter_partial is None
+
+
+def test_read_endpoint_sums_a_datastore_cluster():
+    from types import SimpleNamespace as NS
+
+    from pyVmomi import vim
+
+    from zpodcommon.lib import usage as U
+
+    vc, _ = fake_vc([])
+    cluster_lookup = vc.get_obj
+
+    def member(cap, free, unc):
+        return NS(
+            summary=NS(
+                capacity=cap * U.GB, freeSpace=free * U.GB, uncommitted=unc * U.GB
+            )
+        )
+
+    pod = NS(childEntity=[member(3000, 2900, 10), member(3000, 2800, 20)])
+
+    def get_obj(vimtype, key, name):
+        if vimtype is vim.StoragePod and name == "ssd-cluster":
+            return pod
+        return cluster_lookup(vimtype, key, name)
+
+    vc.get_obj = get_obj
+    out = U.read_endpoint(
+        vc, {"resource_pool": "c", "hostname": "vc", "storage_datastore": "ssd-cluster"}
+    )
+    assert out.failed == []
+    assert (out.ds_capacity_gb, out.ds_used_gb, out.ds_provisioned_gb) == (
+        6000,
+        300,
+        330,
+    )
