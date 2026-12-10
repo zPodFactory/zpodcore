@@ -89,6 +89,11 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   (`ff_endpoint_ova_staging`) places its VM on that member too, where it used to fail and fall
   back to a full OVA upload on every deploy, and the endpoint usage metrics count the sum of
   the cluster's datastores instead of 0 GB.
+- The OVA staging import (`ff_endpoint_ova_staging`) works on an endpoint whose `resource_pool`
+  is a resource pool rather than a cluster: it passed `-pool=<name>/Resources`, which only
+  exists for a cluster, so govc refused ("resource pool 'x/Resources' not found") and every L1
+  component not yet staged fell back to a full OVA upload. It now passes the pool's own path,
+  as the zPod vApps already did.
 
 ## [0.99.0] — 2026-11-30
 

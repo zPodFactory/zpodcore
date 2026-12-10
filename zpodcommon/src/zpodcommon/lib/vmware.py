@@ -696,6 +696,15 @@ class vCenter:
         result.expandableReservation = True
         return result
 
+    def endpoint_resource_pool(self, name):
+        """The resource pool the endpoint's `resource_pool` names: a cluster's root
+        pool (<cluster>/Resources), else the resource pool of that name, as in
+        create_vapp. None when there is neither."""
+        cluster = self.get_obj(vim.ClusterComputeResource, "name", name)
+        if cluster is not None:
+            return cluster.resourcePool
+        return self.get_obj(vim.ResourcePool, "name", name)
+
     def create_vapp(self, vapp_name, resource_pool_name, folder_name):
         content = self.si.content
 

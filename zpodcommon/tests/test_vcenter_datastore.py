@@ -123,3 +123,18 @@ def test_clone_template_names_a_missing_datastore(monkeypatch):
             datastore_name="x",
             folder_name="f",
         )
+
+
+def test_endpoint_resource_pool_is_a_cluster_root_pool_or_a_pool(monkeypatch):
+    root, rp = NS(name="Resources"), NS(name="zpodRP")
+    objs = {
+        (vim.ClusterComputeResource, "Cluster"): NS(resourcePool=root),
+        (vim.ResourcePool, "zpodRP"): rp,
+    }
+    vc = object.__new__(vmware.vCenter)
+    monkeypatch.setattr(
+        vc, "get_obj", lambda t, attr, value: objs.get((t, value)), raising=False
+    )
+    assert vc.endpoint_resource_pool("Cluster") is root
+    assert vc.endpoint_resource_pool("zpodRP") is rp
+    assert vc.endpoint_resource_pool("nope") is None
