@@ -53,14 +53,24 @@ def check_datastore_floor(ds: vim.Datastore, needed_gib: int, what: str) -> None
 def check_endpoint_datastore_floor(zpod, what: str) -> None:
     """The floor on the endpoint's storage datastore, where L1 components land.
     needed = 0: there is no reliable size before an OVA import, so this checks
-    the free space now."""
+    the free space now. A datastore cluster is checked on the member the VM will
+    land on (the one with the most free space, as govc picks it)."""
+    from zpodcommon.lib.vmware import placement_datastore
     from zpodcommon.lib.vmware import vCenter as VC
 
     name = zpod.endpoint.endpoints["compute"]["storage_datastore"]
     with VC.auth_by_endpoint(endpoint=zpod.endpoint) as vc:
-        ds = vc.get_obj(vim.Datastore, "name", name)
+        ds = placement_datastore(vc, name)
         if ds is None:
-            raise DatastoreFloorError(f"datastore {name} not found on the endpoint")
+            raise DatastoreFloorError(
+                f"datastore or datastore cluster {name} not found on the endpoint, "
+                "or none of its datastores is accessible"
+            )
+        if ds.name != name:
+            get_run_logger().info(
+                f"datastore cluster {name}: checking {ds.name}, its member with the "
+                "most free space, where the VM lands"
+            )
         check_datastore_floor(ds, 0, what)
 
 

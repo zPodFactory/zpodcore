@@ -187,12 +187,20 @@ def stage_ova(vc, *, component, compute, staging_folder, govc_spec, govc_url):
     # govc resolves a relative -folder from the datacenter root, so pass the
     # absolute inventory path (/<dc>/vm/<vmfolder>/components-staging).
     folder_path = vc.inventory_path(staging_folder)
+    # The endpoint's resource_pool names a cluster or a resource pool (as for the
+    # zPod vApps): pass the pool's absolute path, never "<name>/Resources".
+    pool = vc.endpoint_resource_pool(compute["resource_pool"])
+    if pool is None:
+        raise RuntimeError(
+            f"cluster or resource pool not found: {compute['resource_pool']}"
+        )
+    pool_path = vc.inventory_path(pool)
     cmd = (
         "govc import.ova"
         " -k"
         f" -name={component.component_uid}"
         f" -u='{govc_url}'"
-        f" -pool={compute['resource_pool']}/Resources"
+        f" -pool='{pool_path}'"
         f" -ds={compute['storage_datastore']}"
         f" -folder='{folder_path}'"
         " -json=true"

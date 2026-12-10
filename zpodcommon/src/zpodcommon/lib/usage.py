@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 
 from pyVmomi import vim, vmodl
 
+from zpodcommon.lib.vmware import endpoint_datastores
+
 VM_PROPS = [
     "name",
     "runtime.powerState",
@@ -243,11 +245,12 @@ def read_endpoint(vc, compute: dict) -> EndpointUsage:
         out.cpu_used_mhz, out.mem_consumed_mb = cpu, mem
 
     def read_datastore():
-        ds = vc.get_obj(vim.Datastore, "name", compute.get("storage_datastore"))
+        # A datastore cluster counts as the sum of its member datastores.
         cap, free, unc = (0, 0, 0)
-        if ds is not None:
-            cap, free = ds.summary.capacity, ds.summary.freeSpace
-            unc = ds.summary.uncommitted or 0
+        for ds in endpoint_datastores(vc, compute.get("storage_datastore")):
+            cap += ds.summary.capacity or 0
+            free += ds.summary.freeSpace or 0
+            unc += ds.summary.uncommitted or 0
         out.ds_capacity_gb = round(cap / GB, 1)
         out.ds_used_gb = round((cap - free) / GB, 1)
         out.ds_provisioned_gb = round((cap - free + unc) / GB, 1)

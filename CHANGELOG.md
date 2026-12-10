@@ -81,6 +81,19 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   endpoint in maintenance, and ends Failed naming any
   vCenter it couldn't clean. The disable never waits for it or fails because of it. zPod VMs
   are full clones and don't depend on the template. `just zpodengine-deploy-all` registers it.
+- An endpoint whose `storage_datastore` is a datastore cluster (StoragePod) works again: since
+  0.9.0 every `zpod deploy` and L1 `component add` failed at once with "datastore <name> not
+  found on the endpoint", because the free-space floor looked the name up as a datastore only.
+  The floor now checks the cluster's accessible member with the most free space, the one
+  `govc import.ova` places the VM on, and logs which member it checked. The OVA staging clone
+  (`ff_endpoint_ova_staging`) places its VM on that member too, where it used to fail and fall
+  back to a full OVA upload on every deploy, and the endpoint usage metrics count the sum of
+  the cluster's datastores instead of 0 GB.
+- The OVA staging import (`ff_endpoint_ova_staging`) works on an endpoint whose `resource_pool`
+  is a resource pool rather than a cluster: it passed `-pool=<name>/Resources`, which only
+  exists for a cluster, so govc refused ("resource pool 'x/Resources' not found") and every L1
+  component not yet staged fell back to a full OVA upload. It now passes the pool's own path,
+  as the zPod vApps already did.
 
 ## [0.99.0] — 2026-11-30
 

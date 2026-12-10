@@ -54,6 +54,39 @@ def _is_vcenter_transport_error(exc):
     return isinstance(exc, (OSError, http.client.HTTPException))
 
 
+def _datastore_or_cluster(vc, name: str):
+    """(datastore, None) for a datastore named `name`, else (None, the datastore
+    cluster (StoragePod) named `name` or None). A datastore wins over a cluster of
+    the same name, as in govc."""
+    ds = vc.get_obj(vim.Datastore, "name", name)
+    if ds is not None:
+        return ds, None
+    return None, vc.get_obj(vim.StoragePod, "name", name)
+
+
+def endpoint_datastores(vc, name: str) -> list:
+    """The endpoint's `storage_datastore` as datastores: [the datastore], or the
+    members of the datastore cluster, or [] when there is neither."""
+    ds, pod = _datastore_or_cluster(vc, name)
+    if ds is not None:
+        return [ds]
+    return list(pod.childEntity) if pod is not None else []
+
+
+def placement_datastore(vc, name: str):
+    """The datastore a new VM lands on for the endpoint's `storage_datastore`: the
+    datastore itself, or for a datastore cluster its accessible member with the
+    most free space, the one `govc import.ova -ds=<cluster>` picks (govc >= 0.50).
+    None when there is no such datastore."""
+    ds, pod = _datastore_or_cluster(vc, name)
+    if ds is not None:
+        return ds
+    if pod is None:
+        return None
+    usable = [d for d in pod.childEntity if d.summary.accessible]
+    return max(usable, key=lambda d: d.summary.freeSpace, default=None)
+
+
 class vCenter:
     def __init__(self, host=None, user=None, pwd=None):
         self.host = host
@@ -525,9 +558,11 @@ class vCenter:
         )
         if pool is None:
             raise RuntimeError(f"resource pool/vApp not found: {resource_pool_name}")
-        datastore = self.get_obj(vim.Datastore, "name", datastore_name)
+        datastore = placement_datastore(self, datastore_name)
         if datastore is None:
-            raise RuntimeError(f"datastore not found: {datastore_name}")
+            raise RuntimeError(
+                f"datastore or datastore cluster not found: {datastore_name}"
+            )
         folder = self.get_folder(folder_name)
         if folder is None:
             raise RuntimeError(f"vmfolder not found: {folder_name}")
@@ -660,6 +695,15 @@ class vCenter:
         result.reservation = 0
         result.expandableReservation = True
         return result
+
+    def endpoint_resource_pool(self, name):
+        """The resource pool the endpoint's `resource_pool` names: a cluster's root
+        pool (<cluster>/Resources), else the resource pool of that name, as in
+        create_vapp. None when there is neither."""
+        cluster = self.get_obj(vim.ClusterComputeResource, "name", name)
+        if cluster is not None:
+            return cluster.resourcePool
+        return self.get_obj(vim.ResourcePool, "name", name)
 
     def create_vapp(self, vapp_name, resource_pool_name, folder_name):
         content = self.si.content
