@@ -11,7 +11,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "email-validator==2.3.0",
     "jinja2==3.1.6",
-    "prefect==3.8.8",
+    "prefect==3.9.8",
     "prefect-docker==0.7.4",
     "psycopg2==2.9.12",
     "pydantic-settings==2.15.0",
@@ -40,7 +40,12 @@ exclude-newer = "30 days"
 # this waives the 30-day quarantine for it alone, up to 3.1.3 (3.2.0 came out the same day,
 # hours later). Remove once 3.1.3 is older than 30 days
 # (after 2026-12-26).
-exclude-newer-package = { semver = "2026-11-26T12:00:00Z" }
+# Prefect 3.9.8 (uploaded 2026-12-10 23:59Z) is needed now: its server and worker images carry
+# the fixed certifi, semver, oauthlib, opentelemetry-api and mako. It requires fastapi 0.165 and
+# redis>=8.2, both newer than the quarantine too; each waiver is capped just after the release
+# Prefect's own 3.9.8 image ships (fastapi 0.165.0, redis 8.2.0). Remove all three once 3.9.8 is
+# older than 30 days (after 2027-01-10).
+exclude-newer-package = { semver = "2026-11-26T12:00:00Z", prefect = "2026-12-11T00:00:00Z", fastapi = "2026-11-18T20:00:00Z", redis = "2026-11-23T09:00:00Z" }
 
 # Allow pytest to find zpodengine + zpodcommon, and pick up zpodcommon's own
 # tests/ since zpodcommon has no venv of its own.

@@ -97,6 +97,17 @@ note with `python3 tools/release_notes.py X.Y.Z`.
 
 ### Stack and operations
 
+#### Changed
+
+- Prefect 3.8.8 → 3.9.8: the server image, the worker image, `prefect.yaml` and zpodengine.
+  The upstream server and worker images carried `certifi`, `semver`, `oauthlib`,
+  `opentelemetry-api` and `mako` versions with open advisories; 3.9.8's carry the fixed ones.
+  `prefect-docker` stays 0.7.4. 3.9.8 needs `fastapi` 0.165 and `redis` ≥ 8.2: dated
+  `exclude-newer-package` waivers let in `prefect` 3.9.8, `fastapi` 0.165.0 and `redis` 8.2.0
+  (the versions in Prefect's own image) until 2027-01-10. The Prefect server migrates its
+  database on first start; take a `pg_dump` of the `prefect` database first if you may need
+  to go back to 3.8.8. Then run `just zpodengine-deploy-all`.
+
 #### Security
 
 - Dependabot: the 49 open alerts are resolved, all through lock bumps except three pins.
