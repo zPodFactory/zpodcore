@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodDiskKind(str, Enum):
+class ZpodDiskKind(StrEnum):
     USER = "user"
     ZPOD = "zpod"
 

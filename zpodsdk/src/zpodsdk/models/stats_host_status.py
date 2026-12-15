@@ -205,7 +205,9 @@ class StatsHostStatus:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_host_status_versions import StatsHostStatusVersions
+        from ..models.stats_host_status_versions import (
+            StatsHostStatusVersions,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         age_seconds = d.pop("age_seconds")

@@ -89,7 +89,9 @@ class ZpodNfsStatus:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_nfs_mounted_client import ZpodNfsMountedClient
+        from ..models.zpod_nfs_mounted_client import (
+            ZpodNfsMountedClient,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         enabled = d.pop("enabled")

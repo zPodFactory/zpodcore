@@ -67,10 +67,10 @@ class StatsAccessView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.access_endpoint import AccessEndpoint
-        from ..models.access_group import AccessGroup
-        from ..models.access_user import AccessUser
-        from ..models.access_zpod import AccessZpod
+        from ..models.access_endpoint import AccessEndpoint  # noqa: PLC0415
+        from ..models.access_group import AccessGroup  # noqa: PLC0415
+        from ..models.access_user import AccessUser  # noqa: PLC0415
+        from ..models.access_zpod import AccessZpod  # noqa: PLC0415
 
         d = dict(src_dict)
         endpoints = []

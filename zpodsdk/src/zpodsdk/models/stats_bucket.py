@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class StatsBucket(str, Enum):
+class StatsBucket(StrEnum):
     DAY = "day"
     HOUR = "hour"
     MONTH = "month"

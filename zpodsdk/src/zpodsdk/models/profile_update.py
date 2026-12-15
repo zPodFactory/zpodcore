@@ -26,7 +26,7 @@ class ProfileUpdate:
     profile: list[list[ProfileItemUpdate] | ProfileItemUpdate] | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.profile_item_update import ProfileItemUpdate
+        from ..models.profile_item_update import ProfileItemUpdate  # noqa: PLC0415
 
         name: None | str | Unset
         if isinstance(self.name, Unset):
@@ -70,7 +70,7 @@ class ProfileUpdate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.profile_item_update import ProfileItemUpdate
+        from ..models.profile_item_update import ProfileItemUpdate  # noqa: PLC0415
 
         d = dict(src_dict)
 

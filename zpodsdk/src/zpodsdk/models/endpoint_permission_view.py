@@ -67,8 +67,8 @@ class EndpointPermissionView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.permission_group_view import PermissionGroupView
-        from ..models.user_view import UserView
+        from ..models.permission_group_view import PermissionGroupView  # noqa: PLC0415
+        from ..models.user_view import UserView  # noqa: PLC0415
 
         d = dict(src_dict)
         id = d.pop("id")

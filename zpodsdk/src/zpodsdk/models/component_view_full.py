@@ -75,7 +75,7 @@ class ComponentViewFull:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.component_view_full_default_sizing_type_0 import (
-            ComponentViewFullDefaultSizingType0,
+            ComponentViewFullDefaultSizingType0,  # noqa: PLC0415
         )
 
         component_description = self.component_description
@@ -216,7 +216,7 @@ class ComponentViewFull:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.component_view_full_default_sizing_type_0 import (
-            ComponentViewFullDefaultSizingType0,
+            ComponentViewFullDefaultSizingType0,  # noqa: PLC0415
         )
 
         d = dict(src_dict)

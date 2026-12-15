@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class StatsRange(str, Enum):
+class StatsRange(StrEnum):
     ALL = "all"
     VALUE_0 = "24h"
     VALUE_1 = "7d"

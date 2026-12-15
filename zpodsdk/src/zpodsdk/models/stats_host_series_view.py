@@ -62,7 +62,7 @@ class StatsHostSeriesView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_host_point import StatsHostPoint
+        from ..models.stats_host_point import StatsHostPoint  # noqa: PLC0415
 
         d = dict(src_dict)
         end = datetime.datetime.fromisoformat(d.pop("end"))

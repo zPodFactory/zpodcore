@@ -99,10 +99,10 @@ class StatsEngineFailureDismiss:
         tz: str | Unset = "UTC",
         include_excluded: bool | Unset = False,
     ) -> Response[Any | HTTPValidationError]:
-        r"""Engine Failure Dismiss
+        """Engine Failure Dismiss
 
          Hide a failed run from the latest failures: tags the Prefect run
-        \"dismissed\" (its other tags kept). same_flow: also every open failed or crashed
+        "dismissed" (its other tags kept). same_flow: also every open failed or crashed
         run of its flow in the range (same query as GET
         /stats/engine), the whole top_failures entry. Superadmin only.
 
@@ -148,10 +148,10 @@ class StatsEngineFailureDismiss:
         tz: str | Unset = "UTC",
         include_excluded: bool | Unset = False,
     ) -> Any | HTTPValidationError | None:
-        r"""Engine Failure Dismiss
+        """Engine Failure Dismiss
 
          Hide a failed run from the latest failures: tags the Prefect run
-        \"dismissed\" (its other tags kept). same_flow: also every open failed or crashed
+        "dismissed" (its other tags kept). same_flow: also every open failed or crashed
         run of its flow in the range (same query as GET
         /stats/engine), the whole top_failures entry. Superadmin only.
 
@@ -191,10 +191,10 @@ class StatsEngineFailureDismiss:
         tz: str | Unset = "UTC",
         include_excluded: bool | Unset = False,
     ) -> Response[Any | HTTPValidationError]:
-        r"""Engine Failure Dismiss
+        """Engine Failure Dismiss
 
          Hide a failed run from the latest failures: tags the Prefect run
-        \"dismissed\" (its other tags kept). same_flow: also every open failed or crashed
+        "dismissed" (its other tags kept). same_flow: also every open failed or crashed
         run of its flow in the range (same query as GET
         /stats/engine), the whole top_failures entry. Superadmin only.
 
@@ -238,10 +238,10 @@ class StatsEngineFailureDismiss:
         tz: str | Unset = "UTC",
         include_excluded: bool | Unset = False,
     ) -> Any | HTTPValidationError | None:
-        r"""Engine Failure Dismiss
+        """Engine Failure Dismiss
 
          Hide a failed run from the latest failures: tags the Prefect run
-        \"dismissed\" (its other tags kept). same_flow: also every open failed or crashed
+        "dismissed" (its other tags kept). same_flow: also every open failed or crashed
         run of its flow in the range (same query as GET
         /stats/engine), the whole top_failures entry. Superadmin only.
 

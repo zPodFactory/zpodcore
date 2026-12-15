@@ -68,8 +68,10 @@ class StatsZpodsUsageView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_profile_footprint import StatsProfileFootprint
-        from ..models.stats_zpod_usage_rank import StatsZpodUsageRank
+        from ..models.stats_profile_footprint import (
+            StatsProfileFootprint,  # noqa: PLC0415
+        )
+        from ..models.stats_zpod_usage_rank import StatsZpodUsageRank  # noqa: PLC0415
 
         d = dict(src_dict)
         collecting = d.pop("collecting")

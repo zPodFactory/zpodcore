@@ -105,7 +105,7 @@ class ZpodUsageView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_vm_usage_view import ZpodVmUsageView
+        from ..models.zpod_vm_usage_view import ZpodVmUsageView  # noqa: PLC0415
 
         d = dict(src_dict)
         collecting = d.pop("collecting")

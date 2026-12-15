@@ -95,6 +95,23 @@ note with `python3 tools/release_notes.py X.Y.Z`.
   component not yet staged fell back to a full OVA upload. It now passes the pool's own path,
   as the zPod vApps already did.
 
+### Stack and operations
+
+#### Security
+
+- Dependabot: the 49 open alerts are resolved, all through lock bumps except three pins.
+  - zpodapi: `gitpython` 3.1.59 → 3.2.1 (pin), `certifi` 2026.10.23, `dnspython` 2.9.2,
+    `mako` 1.4.3.
+  - zpodengine: `certifi` 2026.10.23, `dnspython` 2.9.2, `mako` 1.4.3, `oauthlib` 4.0.1,
+    `opentelemetry-api` 1.45.2, `semver` 3.1.3, `urllib3` 2.8.0. `semver` 3.1.3 is still
+    inside the 30-day `exclude-newer` quarantine: a dated `exclude-newer-package` waiver lets
+    it alone in, up to 3.1.3, until 2026-12-26. The expired prefect, python-slugify and
+    prefect-docker waivers are removed.
+  - zpodsdk_builder: `openapi-python-client` 0.29.0 → 0.29.1 (pin). Its escaping filters
+    reached the custom templates; the regenerated SDK differs only in form (`StrEnum`,
+    `typing.Self`, docstring escaping, `noqa` comments), not in behaviour.
+  - zcli, zpodsdk: `certifi`. e2e: `pytest` 8.4.2 → 9.1.1 (pin), `certifi`, `dnspython`.
+
 ## [0.99.0] — 2026-11-30
 
 The 1.0 candidate: zPodFactory now measures itself. The API reports on zPods, profiles,

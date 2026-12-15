@@ -69,7 +69,7 @@ class ZpodNetworkRoutingRunView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_network_view import ZpodNetworkView
+        from ..models.zpod_network_view import ZpodNetworkView  # noqa: PLC0415
 
         d = dict(src_dict)
         flow_run_id = d.pop("flow_run_id")

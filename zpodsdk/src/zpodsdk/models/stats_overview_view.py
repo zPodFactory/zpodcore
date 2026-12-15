@@ -133,8 +133,8 @@ class StatsOverviewView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_profile_count import StatsProfileCount
-        from ..models.stats_series_bucket import StatsSeriesBucket
+        from ..models.stats_profile_count import StatsProfileCount  # noqa: PLC0415
+        from ..models.stats_series_bucket import StatsSeriesBucket  # noqa: PLC0415
 
         d = dict(src_dict)
         active_now = d.pop("active_now")

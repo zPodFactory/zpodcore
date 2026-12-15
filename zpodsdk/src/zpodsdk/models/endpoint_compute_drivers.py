@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class EndpointComputeDrivers(str, Enum):
+class EndpointComputeDrivers(StrEnum):
     VSPHERE = "vsphere"
 
     def __str__(self) -> str:

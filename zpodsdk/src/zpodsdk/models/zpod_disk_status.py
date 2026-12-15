@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodDiskStatus(str, Enum):
+class ZpodDiskStatus(StrEnum):
     ACTIVE = "ACTIVE"
     MISSING = "MISSING"
     PENDING = "PENDING"

@@ -27,8 +27,12 @@ class EndpointsUpdate:
     network: EndpointNetworkUpdate | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.endpoint_compute_update import EndpointComputeUpdate
-        from ..models.endpoint_network_update import EndpointNetworkUpdate
+        from ..models.endpoint_compute_update import (
+            EndpointComputeUpdate,  # noqa: PLC0415
+        )
+        from ..models.endpoint_network_update import (
+            EndpointNetworkUpdate,  # noqa: PLC0415
+        )
 
         compute: dict[str, Any] | None | Unset
         if isinstance(self.compute, Unset):
@@ -58,8 +62,12 @@ class EndpointsUpdate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.endpoint_compute_update import EndpointComputeUpdate
-        from ..models.endpoint_network_update import EndpointNetworkUpdate
+        from ..models.endpoint_compute_update import (
+            EndpointComputeUpdate,  # noqa: PLC0415
+        )
+        from ..models.endpoint_network_update import (
+            EndpointNetworkUpdate,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
 

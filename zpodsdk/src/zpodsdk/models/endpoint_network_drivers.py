@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class EndpointNetworkDrivers(str, Enum):
+class EndpointNetworkDrivers(StrEnum):
     NSXT = "nsxt"
     NSXT_PROJECTS = "nsxt_projects"
 

@@ -49,7 +49,7 @@ class AccessEndpoint:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.access_grant import AccessGrant
+        from ..models.access_grant import AccessGrant  # noqa: PLC0415
 
         d = dict(src_dict)
         grants = []

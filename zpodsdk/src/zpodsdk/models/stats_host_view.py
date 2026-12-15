@@ -39,7 +39,7 @@ class StatsHostView:
     uptime_seconds: int | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.stats_host_status import StatsHostStatus
+        from ..models.stats_host_status import StatsHostStatus  # noqa: PLC0415
 
         cpu_pct = self.cpu_pct
 
@@ -88,9 +88,9 @@ class StatsHostView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_host_filesystem import StatsHostFilesystem
-        from ..models.stats_host_memory import StatsHostMemory
-        from ..models.stats_host_status import StatsHostStatus
+        from ..models.stats_host_filesystem import StatsHostFilesystem  # noqa: PLC0415
+        from ..models.stats_host_memory import StatsHostMemory  # noqa: PLC0415
+        from ..models.stats_host_status import StatsHostStatus  # noqa: PLC0415
 
         d = dict(src_dict)
         cpu_pct = d.pop("cpu_pct")

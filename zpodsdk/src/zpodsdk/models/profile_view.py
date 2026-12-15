@@ -31,7 +31,7 @@ class ProfileView:
     profile: list[list[ProfileItemView] | ProfileItemView]
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.profile_item_view import ProfileItemView
+        from ..models.profile_item_view import ProfileItemView  # noqa: PLC0415
 
         creation_date = self.creation_date.isoformat()
 
@@ -70,7 +70,7 @@ class ProfileView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.profile_item_view import ProfileItemView
+        from ..models.profile_item_view import ProfileItemView  # noqa: PLC0415
 
         d = dict(src_dict)
         creation_date = datetime.datetime.fromisoformat(d.pop("creation_date"))

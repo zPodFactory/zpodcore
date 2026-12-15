@@ -36,7 +36,9 @@ class ZpodCreate:
     features: None | Unset | ZpodCreateFeaturesType0 = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.zpod_create_features_type_0 import ZpodCreateFeaturesType0
+        from ..models.zpod_create_features_type_0 import (
+            ZpodCreateFeaturesType0,  # noqa: PLC0415
+        )
 
         endpoint_id = self.endpoint_id
 
@@ -84,7 +86,9 @@ class ZpodCreate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_create_features_type_0 import ZpodCreateFeaturesType0
+        from ..models.zpod_create_features_type_0 import (
+            ZpodCreateFeaturesType0,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         endpoint_id = d.pop("endpoint_id")

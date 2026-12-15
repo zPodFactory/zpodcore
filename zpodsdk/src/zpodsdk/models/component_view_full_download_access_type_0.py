@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ComponentViewFullDownloadAccessType0(str, Enum):
+class ComponentViewFullDownloadAccessType0(StrEnum):
     BROADCOM_TOKEN = "broadcom_token"
     OPEN = "open"
     UNSUPPORTED = "unsupported"

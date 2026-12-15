@@ -6,7 +6,7 @@ authors = [{ name = "Timo Sugliani", email = "timo.sugliani@gmail.com" }]
 license = { text = "MIT" }
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "openapi-python-client==0.29.0",
+    "openapi-python-client==0.29.1",
     # Only for the post_hooks in config.yaml; keep in step with the dev groups.
     "ruff==0.16.4",
 ]

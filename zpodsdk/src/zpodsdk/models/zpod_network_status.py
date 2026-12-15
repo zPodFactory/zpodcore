@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodNetworkStatus(str, Enum):
+class ZpodNetworkStatus(StrEnum):
     ACTIVE = "ACTIVE"
     DISABLED = "DISABLED"
     MISSING = "MISSING"

@@ -15,8 +15,6 @@ T = TypeVar("T", bound="StatsHostStatusVersions")
 
 @_attrs_define
 class StatsHostStatusVersions:
-    """ """
-
     additional_properties: dict[str, StatsHostPackage] = _attrs_field(
         init=False, factory=dict
     )
@@ -31,7 +29,7 @@ class StatsHostStatusVersions:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_host_package import StatsHostPackage
+        from ..models.stats_host_package import StatsHostPackage  # noqa: PLC0415
 
         d = dict(src_dict)
         stats_host_status_versions = cls()

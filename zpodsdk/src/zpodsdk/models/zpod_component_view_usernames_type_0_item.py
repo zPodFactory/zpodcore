@@ -11,8 +11,6 @@ T = TypeVar("T", bound="ZpodComponentViewUsernamesType0Item")
 
 @_attrs_define
 class ZpodComponentViewUsernamesType0Item:
-    """ """
-
     additional_properties: dict[str, None | str] = _attrs_field(
         init=False, factory=dict
     )

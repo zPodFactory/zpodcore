@@ -44,8 +44,8 @@ class StatsAboutView:
     prefect_ui_url: None | str | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.about_release import AboutRelease
-        from ..models.stats_host_status import StatsHostStatus
+        from ..models.about_release import AboutRelease  # noqa: PLC0415
+        from ..models.stats_host_status import StatsHostStatus  # noqa: PLC0415
 
         changelog: None | str
         changelog = self.changelog
@@ -109,8 +109,8 @@ class StatsAboutView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.about_release import AboutRelease
-        from ..models.stats_host_status import StatsHostStatus
+        from ..models.about_release import AboutRelease  # noqa: PLC0415
+        from ..models.stats_host_status import StatsHostStatus  # noqa: PLC0415
 
         d = dict(src_dict)
 
