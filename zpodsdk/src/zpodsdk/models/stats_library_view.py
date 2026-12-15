@@ -71,7 +71,7 @@ class StatsLibraryView:
     usage: list[StatsLibraryComponentUsage]
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.stats_library_storage import StatsLibraryStorage
+        from ..models.stats_library_storage import StatsLibraryStorage  # noqa: PLC0415
 
         active = self.active
 
@@ -157,18 +157,22 @@ class StatsLibraryView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_component_use import StatsComponentUse
-        from ..models.stats_library_component_usage import StatsLibraryComponentUsage
-        from ..models.stats_library_count import StatsLibraryCount
-        from ..models.stats_library_downloads import StatsLibraryDownloads
-        from ..models.stats_library_largest import StatsLibraryLargest
-        from ..models.stats_library_storage import StatsLibraryStorage
-        from ..models.stats_library_type import StatsLibraryType
+        from ..models.stats_component_use import StatsComponentUse  # noqa: PLC0415
+        from ..models.stats_library_component_usage import (
+            StatsLibraryComponentUsage,  # noqa: PLC0415
+        )
+        from ..models.stats_library_count import StatsLibraryCount  # noqa: PLC0415
+        from ..models.stats_library_downloads import (
+            StatsLibraryDownloads,  # noqa: PLC0415
+        )
+        from ..models.stats_library_largest import StatsLibraryLargest  # noqa: PLC0415
+        from ..models.stats_library_storage import StatsLibraryStorage  # noqa: PLC0415
+        from ..models.stats_library_type import StatsLibraryType  # noqa: PLC0415
         from ..models.stats_library_view_download_failures import (
-            StatsLibraryViewDownloadFailures,
+            StatsLibraryViewDownloadFailures,  # noqa: PLC0415
         )
         from ..models.stats_library_view_download_status import (
-            StatsLibraryViewDownloadStatus,
+            StatsLibraryViewDownloadStatus,  # noqa: PLC0415
         )
 
         d = dict(src_dict)

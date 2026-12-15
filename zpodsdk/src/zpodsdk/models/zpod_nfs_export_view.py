@@ -94,7 +94,7 @@ class ZpodNfsExportView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_nfs_client_view import ZpodNfsClientView
+        from ..models.zpod_nfs_client_view import ZpodNfsClientView  # noqa: PLC0415
 
         d = dict(src_dict)
         active = d.pop("active")

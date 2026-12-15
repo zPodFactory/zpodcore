@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodNetworkRouting(str, Enum):
+class ZpodNetworkRouting(StrEnum):
     GLOBAL = "GLOBAL"
     LOCAL = "LOCAL"
     PENDING = "PENDING"

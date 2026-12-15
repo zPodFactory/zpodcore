@@ -56,7 +56,9 @@ class ZpodView:
     permissions: list[ZpodPermissionView] | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.zpod_view_features_type_0 import ZpodViewFeaturesType0
+        from ..models.zpod_view_features_type_0 import (
+            ZpodViewFeaturesType0,  # noqa: PLC0415
+        )
 
         creation_date = self.creation_date.isoformat()
 
@@ -136,11 +138,13 @@ class ZpodView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.endpoint_view import EndpointView
-        from ..models.zpod_component_view import ZpodComponentView
-        from ..models.zpod_network_view import ZpodNetworkView
-        from ..models.zpod_permission_view import ZpodPermissionView
-        from ..models.zpod_view_features_type_0 import ZpodViewFeaturesType0
+        from ..models.endpoint_view import EndpointView  # noqa: PLC0415
+        from ..models.zpod_component_view import ZpodComponentView  # noqa: PLC0415
+        from ..models.zpod_network_view import ZpodNetworkView  # noqa: PLC0415
+        from ..models.zpod_permission_view import ZpodPermissionView  # noqa: PLC0415
+        from ..models.zpod_view_features_type_0 import (
+            ZpodViewFeaturesType0,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         creation_date = datetime.datetime.fromisoformat(d.pop("creation_date"))

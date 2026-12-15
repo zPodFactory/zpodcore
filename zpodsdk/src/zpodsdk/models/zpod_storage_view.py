@@ -150,7 +150,9 @@ class ZpodStorageView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_storage_folder_view import ZpodStorageFolderView
+        from ..models.zpod_storage_folder_view import (
+            ZpodStorageFolderView,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         available_bytes = d.pop("available_bytes")

@@ -36,10 +36,11 @@ dev = [
 package = false
 # Supply-chain mitigation: ignore packages published in the last 30 days.
 exclude-newer = "30 days"
-# Prefect 3.8.8 (uploaded 2026-10-06) is needed now; this waives the 30-day quarantine for
-# prefect, for python-slugify 9.0.0 (2026-09-08) which 3.8.8 requires, and for prefect-docker
-# 0.7.4 (2026-09-08). Remove all three once they are older than 30 days (after 2026-11-05).
-exclude-newer-package = { prefect = "2026-10-07T00:00:00Z", python-slugify = "2026-09-09T00:00:00Z", prefect-docker = "2026-09-09T00:00:00Z" }
+# semver 3.1.3 (uploaded 2026-11-26) fixes GHSA-3qgw-g8j9-rcg4 (prefect depends on semver);
+# this waives the 30-day quarantine for it alone, up to 3.1.3 (3.2.0 came out the same day,
+# hours later). Remove once 3.1.3 is older than 30 days
+# (after 2026-12-26).
+exclude-newer-package = { semver = "2026-11-26T12:00:00Z" }
 
 # Allow pytest to find zpodengine + zpodcommon, and pick up zpodcommon's own
 # tests/ since zpodcommon has no venv of its own.

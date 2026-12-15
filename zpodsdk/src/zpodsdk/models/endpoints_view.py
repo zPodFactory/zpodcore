@@ -42,8 +42,8 @@ class EndpointsView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.endpoint_compute_view import EndpointComputeView
-        from ..models.endpoint_network_view import EndpointNetworkView
+        from ..models.endpoint_compute_view import EndpointComputeView  # noqa: PLC0415
+        from ..models.endpoint_network_view import EndpointNetworkView  # noqa: PLC0415
 
         d = dict(src_dict)
         compute = EndpointComputeView.from_dict(d.pop("compute"))

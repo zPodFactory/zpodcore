@@ -108,7 +108,7 @@ class StatsUsersView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_users_bucket import StatsUsersBucket
+        from ..models.stats_users_bucket import StatsUsersBucket  # noqa: PLC0415
 
         d = dict(src_dict)
         active_30d = d.pop("active_30d")

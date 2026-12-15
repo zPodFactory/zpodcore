@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodNetworkKind(str, Enum):
+class ZpodNetworkKind(StrEnum):
     USER = "user"
     ZCORE = "zcore"
     ZPOD = "zpod"

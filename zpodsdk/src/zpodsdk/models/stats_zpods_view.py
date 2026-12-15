@@ -131,11 +131,13 @@ class StatsZpodsView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_key_count import StatsKeyCount
-        from ..models.stats_lifetimes import StatsLifetimes
-        from ..models.stats_series_bucket import StatsSeriesBucket
-        from ..models.stats_zpod_totals import StatsZpodTotals
-        from ..models.stats_zpods_view_status_now import StatsZpodsViewStatusNow
+        from ..models.stats_key_count import StatsKeyCount  # noqa: PLC0415
+        from ..models.stats_lifetimes import StatsLifetimes  # noqa: PLC0415
+        from ..models.stats_series_bucket import StatsSeriesBucket  # noqa: PLC0415
+        from ..models.stats_zpod_totals import StatsZpodTotals  # noqa: PLC0415
+        from ..models.stats_zpods_view_status_now import (
+            StatsZpodsViewStatusNow,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         breakdowns = d.pop("breakdowns")

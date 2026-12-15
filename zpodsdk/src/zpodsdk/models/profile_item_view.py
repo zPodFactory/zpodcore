@@ -45,7 +45,9 @@ class ProfileItemView:
     vnics: int | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.component_network_spec import ComponentNetworkSpec
+        from ..models.component_network_spec import (
+            ComponentNetworkSpec,  # noqa: PLC0415
+        )
 
         component_uid = self.component_uid
 
@@ -138,7 +140,9 @@ class ProfileItemView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.component_network_spec import ComponentNetworkSpec
+        from ..models.component_network_spec import (
+            ComponentNetworkSpec,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         component_uid = d.pop("component_uid")

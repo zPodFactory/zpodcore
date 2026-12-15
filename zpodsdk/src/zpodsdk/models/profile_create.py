@@ -24,7 +24,7 @@ class ProfileCreate:
     profile: list[list[ProfileItemCreate] | ProfileItemCreate]
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.profile_item_create import ProfileItemCreate
+        from ..models.profile_item_create import ProfileItemCreate  # noqa: PLC0415
 
         name = self.name
 
@@ -54,7 +54,7 @@ class ProfileCreate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.profile_item_create import ProfileItemCreate
+        from ..models.profile_item_create import ProfileItemCreate  # noqa: PLC0415
 
         d = dict(src_dict)
         name = d.pop("name")

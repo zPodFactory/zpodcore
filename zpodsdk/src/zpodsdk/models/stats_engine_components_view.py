@@ -67,7 +67,9 @@ class StatsEngineComponentsView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_component_timing import StatsComponentTiming
+        from ..models.stats_component_timing import (
+            StatsComponentTiming,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         components = []

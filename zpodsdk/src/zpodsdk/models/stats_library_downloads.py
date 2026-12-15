@@ -54,7 +54,7 @@ class StatsLibraryDownloads:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_library_failure import StatsLibraryFailure
+        from ..models.stats_library_failure import StatsLibraryFailure  # noqa: PLC0415
 
         d = dict(src_dict)
         available = d.pop("available")

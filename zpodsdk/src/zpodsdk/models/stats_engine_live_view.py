@@ -53,8 +53,8 @@ class StatsEngineLiveView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_engine_live_run import StatsEngineLiveRun
-        from ..models.stats_engine_worker import StatsEngineWorker
+        from ..models.stats_engine_live_run import StatsEngineLiveRun  # noqa: PLC0415
+        from ..models.stats_engine_worker import StatsEngineWorker  # noqa: PLC0415
 
         d = dict(src_dict)
         prefect_reachable = d.pop("prefect_reachable")

@@ -53,12 +53,12 @@ class ZpodStorageOperation:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.zpod_storage_operation_after_type_0 import (
-            ZpodStorageOperationAfterType0,
+            ZpodStorageOperationAfterType0,  # noqa: PLC0415
         )
         from ..models.zpod_storage_operation_before_type_0 import (
-            ZpodStorageOperationBeforeType0,
+            ZpodStorageOperationBeforeType0,  # noqa: PLC0415
         )
-        from ..models.zpod_storage_view import ZpodStorageView
+        from ..models.zpod_storage_view import ZpodStorageView  # noqa: PLC0415
 
         dry_run = self.dry_run
 
@@ -145,13 +145,13 @@ class ZpodStorageOperation:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.zpod_storage_operation_after_type_0 import (
-            ZpodStorageOperationAfterType0,
+            ZpodStorageOperationAfterType0,  # noqa: PLC0415
         )
         from ..models.zpod_storage_operation_before_type_0 import (
-            ZpodStorageOperationBeforeType0,
+            ZpodStorageOperationBeforeType0,  # noqa: PLC0415
         )
-        from ..models.zpod_storage_step import ZpodStorageStep
-        from ..models.zpod_storage_view import ZpodStorageView
+        from ..models.zpod_storage_step import ZpodStorageStep  # noqa: PLC0415
+        from ..models.zpod_storage_view import ZpodStorageView  # noqa: PLC0415
 
         d = dict(src_dict)
         dry_run = d.pop("dry_run")

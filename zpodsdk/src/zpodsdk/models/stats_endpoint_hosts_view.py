@@ -73,8 +73,10 @@ class StatsEndpointHostsView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_endpoint_balance import StatsEndpointBalance
-        from ..models.stats_endpoint_host import StatsEndpointHost
+        from ..models.stats_endpoint_balance import (
+            StatsEndpointBalance,  # noqa: PLC0415
+        )
+        from ..models.stats_endpoint_host import StatsEndpointHost  # noqa: PLC0415
 
         d = dict(src_dict)
         balance = StatsEndpointBalance.from_dict(d.pop("balance"))

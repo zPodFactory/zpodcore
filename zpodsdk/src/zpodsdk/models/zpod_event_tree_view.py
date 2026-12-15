@@ -60,7 +60,7 @@ class ZpodEventTreeView:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.zpod_event_tree_view_details_type_0 import (
-            ZpodEventTreeViewDetailsType0,
+            ZpodEventTreeViewDetailsType0,  # noqa: PLC0415
         )
 
         action = self.action
@@ -143,9 +143,9 @@ class ZpodEventTreeView:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.zpod_event_tree_view_details_type_0 import (
-            ZpodEventTreeViewDetailsType0,
+            ZpodEventTreeViewDetailsType0,  # noqa: PLC0415
         )
-        from ..models.zpod_event_view import ZpodEventView
+        from ..models.zpod_event_view import ZpodEventView  # noqa: PLC0415
 
         d = dict(src_dict)
         action = d.pop("action")

@@ -146,9 +146,9 @@ class ZpodComponentView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.component_view import ComponentView
+        from ..models.component_view import ComponentView  # noqa: PLC0415
         from ..models.zpod_component_view_usernames_type_0_item import (
-            ZpodComponentViewUsernamesType0Item,
+            ZpodComponentViewUsernamesType0Item,  # noqa: PLC0415
         )
 
         d = dict(src_dict)

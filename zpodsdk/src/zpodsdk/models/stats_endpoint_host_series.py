@@ -62,7 +62,9 @@ class StatsEndpointHostSeries:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_endpoint_host_point import StatsEndpointHostPoint
+        from ..models.stats_endpoint_host_point import (
+            StatsEndpointHostPoint,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         host_morefs = cast(list[str], d.pop("host_morefs"))

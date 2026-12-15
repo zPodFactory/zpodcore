@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodPermission(str, Enum):
+class ZpodPermission(StrEnum):
     ADMIN = "ADMIN"
     OWNER = "OWNER"
     USER = "USER"

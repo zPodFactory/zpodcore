@@ -32,7 +32,7 @@ class ZpodDiskRunView:
     state: str | Unset = "SCHEDULED"
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.zpod_disk_view import ZpodDiskView
+        from ..models.zpod_disk_view import ZpodDiskView  # noqa: PLC0415
 
         disk: dict[str, Any] | None | Unset
         if isinstance(self.disk, Unset):
@@ -80,7 +80,7 @@ class ZpodDiskRunView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_disk_view import ZpodDiskView
+        from ..models.zpod_disk_view import ZpodDiskView  # noqa: PLC0415
 
         d = dict(src_dict)
 

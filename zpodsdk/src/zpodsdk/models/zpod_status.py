@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ZpodStatus(str, Enum):
+class ZpodStatus(StrEnum):
     ACTIVE = "ACTIVE"
     BUILDING = "BUILDING"
     CONFIG_SCRIPTS = "CONFIG_SCRIPTS"

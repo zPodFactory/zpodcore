@@ -31,7 +31,7 @@ class EndpointUpdate:
     status: EndpointStatusUpdate | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.endpoints_update import EndpointsUpdate
+        from ..models.endpoints_update import EndpointsUpdate  # noqa: PLC0415
 
         description: None | str | Unset
         if isinstance(self.description, Unset):
@@ -73,7 +73,7 @@ class EndpointUpdate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.endpoints_update import EndpointsUpdate
+        from ..models.endpoints_update import EndpointsUpdate  # noqa: PLC0415
 
         d = dict(src_dict)
 

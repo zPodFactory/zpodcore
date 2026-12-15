@@ -128,9 +128,9 @@ class StatsEngineView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_engine_bucket import StatsEngineBucket
-        from ..models.stats_engine_failure import StatsEngineFailure
-        from ..models.stats_engine_flow import StatsEngineFlow
+        from ..models.stats_engine_bucket import StatsEngineBucket  # noqa: PLC0415
+        from ..models.stats_engine_failure import StatsEngineFailure  # noqa: PLC0415
+        from ..models.stats_engine_flow import StatsEngineFlow  # noqa: PLC0415
 
         d = dict(src_dict)
         breakdowns = d.pop("breakdowns")

@@ -55,7 +55,9 @@ class ZpodEventView:
     zpod_id: int
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.zpod_event_view_details_type_0 import ZpodEventViewDetailsType0
+        from ..models.zpod_event_view_details_type_0 import (
+            ZpodEventViewDetailsType0,  # noqa: PLC0415
+        )
 
         action = self.action
 
@@ -130,7 +132,9 @@ class ZpodEventView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_event_view_details_type_0 import ZpodEventViewDetailsType0
+        from ..models.zpod_event_view_details_type_0 import (
+            ZpodEventViewDetailsType0,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         action = d.pop("action")

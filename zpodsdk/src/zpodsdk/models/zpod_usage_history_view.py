@@ -67,7 +67,7 @@ class ZpodUsageHistoryView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_usage_sample_view import ZpodUsageSampleView
+        from ..models.zpod_usage_sample_view import ZpodUsageSampleView  # noqa: PLC0415
 
         d = dict(src_dict)
         end = datetime.datetime.fromisoformat(d.pop("end"))

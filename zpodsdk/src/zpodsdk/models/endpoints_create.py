@@ -42,8 +42,12 @@ class EndpointsCreate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.endpoint_compute_create import EndpointComputeCreate
-        from ..models.endpoint_network_create import EndpointNetworkCreate
+        from ..models.endpoint_compute_create import (
+            EndpointComputeCreate,  # noqa: PLC0415
+        )
+        from ..models.endpoint_network_create import (
+            EndpointNetworkCreate,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         compute = EndpointComputeCreate.from_dict(d.pop("compute"))

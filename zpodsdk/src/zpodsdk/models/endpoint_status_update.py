@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class EndpointStatusUpdate(str, Enum):
+class EndpointStatusUpdate(StrEnum):
     ACTIVE = "ACTIVE"
     MAINTENANCE = "MAINTENANCE"
 

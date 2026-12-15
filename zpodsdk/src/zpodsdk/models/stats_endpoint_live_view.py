@@ -36,7 +36,7 @@ class StatsEndpointLiveView:
     vram_ratio: float | None
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.stats_endpoint_sample import StatsEndpointSample
+        from ..models.stats_endpoint_sample import StatsEndpointSample  # noqa: PLC0415
 
         age_seconds: float | None
         age_seconds = self.age_seconds
@@ -82,7 +82,7 @@ class StatsEndpointLiveView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_endpoint_sample import StatsEndpointSample
+        from ..models.stats_endpoint_sample import StatsEndpointSample  # noqa: PLC0415
 
         d = dict(src_dict)
 

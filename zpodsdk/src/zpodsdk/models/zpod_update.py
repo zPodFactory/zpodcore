@@ -26,7 +26,9 @@ class ZpodUpdate:
     features: None | Unset | ZpodUpdateFeaturesType0 = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.zpod_update_features_type_0 import ZpodUpdateFeaturesType0
+        from ..models.zpod_update_features_type_0 import (
+            ZpodUpdateFeaturesType0,  # noqa: PLC0415
+        )
 
         description: None | str | Unset
         if isinstance(self.description, Unset):
@@ -54,7 +56,9 @@ class ZpodUpdate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.zpod_update_features_type_0 import ZpodUpdateFeaturesType0
+        from ..models.zpod_update_features_type_0 import (
+            ZpodUpdateFeaturesType0,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
 

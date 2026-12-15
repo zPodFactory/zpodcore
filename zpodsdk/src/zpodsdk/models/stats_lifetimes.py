@@ -51,7 +51,7 @@ class StatsLifetimes:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_lifetime_bin import StatsLifetimeBin
+        from ..models.stats_lifetime_bin import StatsLifetimeBin  # noqa: PLC0415
 
         d = dict(src_dict)
         histogram = []

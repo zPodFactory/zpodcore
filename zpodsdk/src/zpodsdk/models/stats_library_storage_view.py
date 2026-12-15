@@ -62,7 +62,9 @@ class StatsLibraryStorageView:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_library_storage_point import StatsLibraryStoragePoint
+        from ..models.stats_library_storage_point import (
+            StatsLibraryStoragePoint,  # noqa: PLC0415
+        )
 
         d = dict(src_dict)
         end = datetime.datetime.fromisoformat(d.pop("end"))

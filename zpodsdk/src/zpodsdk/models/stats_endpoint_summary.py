@@ -56,7 +56,7 @@ class StatsEndpointSummary:
     mem_consumed_mb: int | None | Unset = UNSET
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.stats_endpoint_health import StatsEndpointHealth
+        from ..models.stats_endpoint_health import StatsEndpointHealth  # noqa: PLC0415
 
         cpu_demand_pct: float | None
         cpu_demand_pct = self.cpu_demand_pct
@@ -142,7 +142,7 @@ class StatsEndpointSummary:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_endpoint_health import StatsEndpointHealth
+        from ..models.stats_endpoint_health import StatsEndpointHealth  # noqa: PLC0415
 
         d = dict(src_dict)
 

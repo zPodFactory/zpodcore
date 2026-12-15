@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class EndpointPermission(str, Enum):
+class EndpointPermission(StrEnum):
     USER = "USER"
 
     def __str__(self) -> str:

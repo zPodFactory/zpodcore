@@ -90,7 +90,7 @@ class StatsUserActivity:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.stats_user_action import StatsUserAction
+        from ..models.stats_user_action import StatsUserAction  # noqa: PLC0415
 
         d = dict(src_dict)
         deploys_30d = d.pop("deploys_30d")
